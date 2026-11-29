@@ -43,7 +43,11 @@ class T9ShortcutCandidatesUi(
             val inactiveRow: Boolean,
             val shortcutLabel: String
         ) : Row()
-        data class Pagination(val hasPrev: Boolean, val hasNext: Boolean) : Row()
+        data class Pagination(
+            val hasPrev: Boolean,
+            val hasNext: Boolean,
+            val currentPage: Int
+        ) : Row()
     }
 
     private var data = FcitxEvent.PagedCandidateEvent.Data.Empty
@@ -54,6 +58,7 @@ class T9ShortcutCandidatesUi(
         edgePaddingPx = 0,
         maxRowWidthPx = 0
     )
+    private var currentPageNumber = 1
     private var renderRows: List<Row> = emptyList()
     private var renderStructure: RenderStructure? = null
     var measuredToolbarWidthPx: Int? = null
@@ -61,8 +66,16 @@ class T9ShortcutCandidatesUi(
 
     private val candidateItems = mutableListOf<LabeledCandidateItemUi>()
     private val paginationItem = PaginationUi(ctx, theme).apply {
-        prevIcon.setOnClickListener { onPrevPage.invoke() }
-        nextIcon.setOnClickListener { onNextPage.invoke() }
+        prevIcon.setOnClickListener {
+            if (data.hasPrev) {
+                currentPageNumber = (currentPageNumber - 1).coerceAtLeast(1)
+            }
+            onPrevPage.invoke()
+        }
+        nextIcon.setOnClickListener {
+            if (data.hasNext) currentPageNumber += 1
+            onNextPage.invoke()
+        }
     }
 
     override val root = LinearLayout(ctx).apply {
@@ -84,6 +97,9 @@ class T9ShortcutCandidatesUi(
         layout: T9ShortcutCandidateLayout,
         style: T9ShortcutCandidateStyle
     ) {
+        if (data.candidates.isEmpty() || (this.data.hasPrev && !data.hasPrev)) {
+            currentPageNumber = 1
+        }
         this.data = data
         this.layout = layout
         T9ResponsivenessTrace.measure("CandidatesView.updateUi.renderCandidates.shortcutRootBounds") {
@@ -235,7 +251,12 @@ class T9ShortcutCandidatesUi(
 
     private fun paginationView(row: Row.Pagination): View {
         return paginationItem.apply {
-            update(hasPrev = row.hasPrev, hasNext = row.hasNext)
+            update(
+                hasPrev = row.hasPrev,
+                hasNext = row.hasNext,
+                currentPage = row.currentPage,
+                showArrows = showPaginationArrows
+            )
         }.root
     }
 
@@ -291,7 +312,7 @@ class T9ShortcutCandidatesUi(
             )
         }.toMutableList<Row>()
         if (showPaginationArrows && (data.hasPrev || data.hasNext)) {
-            rows += Row.Pagination(data.hasPrev, data.hasNext)
+            rows += Row.Pagination(data.hasPrev, data.hasNext, currentPageNumber)
         }
         return rows
     }
@@ -309,7 +330,11 @@ class T9ShortcutCandidatesUi(
             val comment: String,
             val shortcutLabel: String
         ) : RowStructure()
-        data class Pagination(val hasPrev: Boolean, val hasNext: Boolean) : RowStructure()
+        data class Pagination(
+            val hasPrev: Boolean,
+            val hasNext: Boolean,
+            val currentPage: Int
+        ) : RowStructure()
     }
 
     private fun renderStructureFor(
@@ -330,7 +355,8 @@ class T9ShortcutCandidatesUi(
                     )
                     is Row.Pagination -> RowStructure.Pagination(
                         hasPrev = row.hasPrev,
-                        hasNext = row.hasNext
+                        hasNext = row.hasNext,
+                        currentPage = row.currentPage
                     )
                 }
             }
