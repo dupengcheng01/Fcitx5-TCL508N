@@ -16,13 +16,15 @@ data class SmartEnglishSnapshot(
     val predictionGeneration: Long,
     val paged: FcitxEvent.PagedCandidateEvent.Data?,
     val previewText: String?,
-    val reserveTopReadingRow: Boolean
+    val reserveTopReadingRow: Boolean,
+    val hasTypedInput: Boolean
 ) {
     fun toUiSnapshot(formatText: (String) -> FormattedText?): SmartEnglishUiSnapshot =
         SmartEnglishUiSnapshot(
             publicationKey = publicationKey,
             contentKey = contentKey,
             paged = paged,
+            hasTypedInput = hasTypedInput,
             presentation = previewText?.let { preview ->
                 T9PresentationState(
                     topReading = formatText(preview),
@@ -37,5 +39,6 @@ data class SmartEnglishUiSnapshot(
     val publicationKey: String,
     val contentKey: String,
     val paged: FcitxEvent.PagedCandidateEvent.Data?,
+    val hasTypedInput: Boolean,
     val presentation: T9PresentationState?
 )

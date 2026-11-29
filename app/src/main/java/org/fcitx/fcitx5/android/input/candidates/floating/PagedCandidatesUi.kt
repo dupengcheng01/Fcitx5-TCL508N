@@ -45,6 +45,7 @@ class PagedCandidatesUi(
 
     private var isVertical = false
     private var highlightActive = true
+    private var currentPageNumber = 1
 
     private val highlightOverflowPaddingPx =
         (highlightCornerRadiusPx * 0.35f).roundToInt().coerceAtLeast(ctx.dp(2))
@@ -56,7 +57,11 @@ class PagedCandidatesUi(
             val active: Boolean,
             val inactiveRow: Boolean
         ) : Row()
-        data class Pagination(val hasPrev: Boolean, val hasNext: Boolean) : Row()
+        data class Pagination(
+            val hasPrev: Boolean,
+            val hasNext: Boolean,
+            val currentPage: Int
+        ) : Row()
     }
 
     private var renderRows: List<Row> = rowsFor(data, highlightActive)
@@ -107,7 +112,9 @@ class PagedCandidatesUi(
                     val row = renderRows.getOrNull(position) as? Row.Pagination
                     holder.ui.update(
                         hasPrev = row?.hasPrev ?: false,
-                        hasNext = row?.hasNext ?: false
+                        hasNext = row?.hasNext ?: false,
+                        currentPage = row?.currentPage ?: currentPageNumber,
+                        showArrows = showPaginationArrows
                     )
                     holder.ui.root.updateLayoutParams<ViewGroup.LayoutParams> {
                         width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
@@ -201,6 +208,7 @@ class PagedCandidatesUi(
         }
         val layoutChanged = oldVertical != nextVertical
         this.data = data
+        if (!data.hasPrev) currentPageNumber = 1
         this.isVertical = nextVertical
         T9ResponsivenessTrace.measure("CandidatesView.updateUi.renderCandidates.pagedLayoutManager") {
             updateLayoutManager()
@@ -225,6 +233,18 @@ class PagedCandidatesUi(
                     diff.dispatchUpdatesTo(candidatesAdapter)
                 }
             }
+        }
+    }
+
+    fun notePageChanged(delta: Int) {
+        if (data.candidates.isEmpty() || delta == 0) return
+        currentPageNumber = (currentPageNumber + delta).coerceAtLeast(1)
+        val oldRows = renderRows
+        val newRows = rowsFor(data, highlightActive)
+        renderRows = newRows
+        if (oldRows != newRows) {
+            val diff = DiffUtil.calculateDiff(rowDiff(oldRows, newRows))
+            diff.dispatchUpdatesTo(candidatesAdapter)
         }
     }
 
@@ -280,8 +300,8 @@ class PagedCandidatesUi(
                 inactiveRow = !highlightActive
             )
         }.toMutableList<Row>()
-        if (showPaginationArrows && (data.hasPrev || data.hasNext)) {
-            rows += Row.Pagination(data.hasPrev, data.hasNext)
+        if (data.candidates.isNotEmpty()) {
+            rows += Row.Pagination(data.hasPrev, data.hasNext, currentPageNumber)
         }
         return rows
     }

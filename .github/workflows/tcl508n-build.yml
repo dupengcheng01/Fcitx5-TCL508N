@@ -1,0 +1,91 @@
+name: TCL508N Fcitx5 Android Debug Build
+
+on:
+  push:
+    branches:
+      - tcl508n-custom
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - name: Set up JDK 24
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '24'
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y extra-cmake-modules gettext ninja-build
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK / NDK / CMake packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;28.0.13004108" \
+            "cmake;3.31.6"
+
+      # The upstream tree contains two optional submodule gitlinks whose pinned
+      # commits could not be fetched in the local checkout (Thai and Unikey).
+      # Initialize all other submodules needed for the app + Rime build.
+      - name: Initialize build submodules (excluding broken optional pins)
+        run: |
+          git submodule sync
+          git submodule update --init --recursive -- \
+            lib/fcitx5-chinese-addons/src/main/cpp/fcitx5-chinese-addons \
+            lib/fcitx5-lua/src/main/cpp/fcitx5-lua \
+            lib/fcitx5/src/main/cpp/fcitx5 \
+            lib/fcitx5/src/main/cpp/prebuilt \
+            lib/libime/src/main/cpp/libime \
+            plugin/anthy/src/main/cpp/anthy-cmake \
+            plugin/anthy/src/main/cpp/fcitx5-anthy \
+            plugin/chewing/src/main/cpp/fcitx5-chewing \
+            plugin/clipboard-filter/ClearURLsRules \
+            plugin/hangul/src/main/cpp/fcitx5-hangul \
+            plugin/jyutping/src/main/cpp/libime-jyutping \
+            plugin/rime/src/main/cpp/fcitx5-rime \
+            plugin/rime/src/main/cpp/rime-essay \
+            plugin/rime/src/main/cpp/rime-luna-pinyin \
+            plugin/rime/src/main/cpp/rime-prelude \
+            plugin/rime/src/main/cpp/rime-stroke \
+            plugin/sayura/src/main/cpp/fcitx5-sayura
+
+      - name: Build input method and Rime plugin
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleDebug \
+            :plugin:rime:assembleDebug \
+            -PbuildABI=${{ matrix.abi }}
+
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: TCL508N-Fcitx5-debug-${{ matrix.abi }}
+          path: |
+            app/build/outputs/apk/**/*.apk
+            plugin/rime/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14

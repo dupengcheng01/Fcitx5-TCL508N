@@ -19,6 +19,7 @@ class T9CandidateInteractionController(
         fun publishLocalSelection()
         fun refreshT9Ui()
         fun offsetEngineCandidatePage(delta: Int): Boolean
+        fun onCandidatePageChanged(delta: Int)
         fun commitChineseDirectText(text: String, onSelected: (() -> Unit)? = null): Boolean
         fun selectChineseCandidate(
             originalIndex: Int,
@@ -58,15 +59,18 @@ class T9CandidateInteractionController(
                 true
             }
             is T9CandidateUiSnapshotPipeline.MoveBottomCandidate.PageTransition ->
-                applyPageOffset(result.offset)
+                applyPageOffset(result.offset, delta)
             null -> null
         }
 
     fun offsetBottomCandidatePage(delta: Int): Boolean? =
-        pipeline.offsetCurrentPage(delta)?.let(::applyPageOffset)
+        pipeline.offsetCurrentPage(delta)?.let { applyPageOffset(it, delta) }
 
-    private fun applyPageOffset(result: T9CandidateUiSnapshotPipeline.PageOffset): Boolean =
-        when (result) {
+    private fun applyPageOffset(
+        result: T9CandidateUiSnapshotPipeline.PageOffset,
+        delta: Int
+    ): Boolean {
+        val applied = when (result) {
             is T9CandidateUiSnapshotPipeline.PageOffset.SmartEnglish -> {
                 if (!host.moveSmartEnglishSelection(result.nextOriginalIndex)) return false
                 host.refreshT9Ui()
@@ -82,9 +86,14 @@ class T9CandidateInteractionController(
                 host.refreshT9Ui()
                 true
             }
-            is T9CandidateUiSnapshotPipeline.PageOffset.ChineseEngine ->
+            is T9CandidateUiSnapshotPipeline.PageOffset.ChineseEngine -> {
+                pipeline.preferCandidateAtNextChineseEnginePageEdge(atEnd = result.delta < 0)
                 host.offsetEngineCandidatePage(result.delta)
+            }
         }
+        if (applied) host.onCandidatePageChanged(delta)
+        return applied
+    }
 
     fun commitBottomCandidate(shownIndex: Int? = null): Boolean? {
         val result = if (shownIndex == null) {

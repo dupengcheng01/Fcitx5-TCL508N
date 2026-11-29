@@ -163,6 +163,10 @@ class T9CandidateSourceSessions(
     ): FcitxEvent.PagedCandidateEvent.Data =
         chineseCandidatePipeline.applyHanziCursor(data, cursorContextSignature)
 
+    fun preferCandidateAtNextChineseEnginePageEdge(atEnd: Boolean) {
+        chineseCandidatePipeline.preferCandidateAtNextEnginePageEdge(atEnd)
+    }
+
     fun moveChineseHanziCursor(
         data: FcitxEvent.PagedCandidateEvent.Data,
         index: Int
@@ -249,17 +253,25 @@ class T9CandidateSourceSessions(
         when (currentShown?.source) {
             T9CandidateUiSnapshotPipeline.ShownSource.SMART_ENGLISH -> {
                 val page = smartEnglishPageCache.offset(delta) ?: return null
-                val nextOriginalIndex = page.candidates.firstOrNull()?.index ?: return null
+                val edgeCandidate = if (delta < 0) {
+                    page.candidates.lastOrNull()
+                } else {
+                    page.candidates.firstOrNull()
+                }
+                val nextOriginalIndex = edgeCandidate?.index ?: return null
                 T9CandidateUiSnapshotPipeline.PageOffset.SmartEnglish(nextOriginalIndex)
             }
             T9CandidateUiSnapshotPipeline.ShownSource.PENDING_PUNCTUATION -> {
                 val page = pendingPunctuationPager.offset(delta) ?: return null
+                val edgeOriginalIndex = if (delta < 0) {
+                    page.originalIndices.lastOrNull()
+                } else {
+                    page.originalIndices.firstOrNull()
+                } ?: return null
                 val shown = page.toPagedCandidates(
                     layoutHint = currentShown?.paged?.layoutHint
                         ?: FcitxEvent.PagedCandidateEvent.LayoutHint.Horizontal,
-                    cursorIndex = page.cursorIndexForOriginalIndex(
-                        page.originalIndices.firstOrNull() ?: -1
-                    )
+                    cursorIndex = page.cursorIndexForOriginalIndex(edgeOriginalIndex)
                 )
                 currentShown = T9CandidateUiSnapshotPipeline.ShownSnapshot(
                     source = T9CandidateUiSnapshotPipeline.ShownSource.PENDING_PUNCTUATION,
@@ -268,7 +280,7 @@ class T9CandidateSourceSessions(
                     matchedPrefix = null
                 )
                 T9CandidateUiSnapshotPipeline.PageOffset.PendingPunctuation(
-                    previewOriginalIndex = shown.originalIndices.firstOrNull()
+                    previewOriginalIndex = edgeOriginalIndex
                 )
             }
             T9CandidateUiSnapshotPipeline.ShownSource.CHINESE_BULK -> {

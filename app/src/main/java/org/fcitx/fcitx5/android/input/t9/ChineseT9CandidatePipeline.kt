@@ -33,6 +33,8 @@ class ChineseT9CandidatePipeline(
     private var shownCandidateSignature = ""
     private var shownCursorContextSignature = ""
     private var hanziCursorIndex = -1
+    private var preferLastEnginePageCandidate: Boolean? = null
+    private var localBudgetPageCursorAtEnd = false
     private var localBudgetInputCandidates: Array<FcitxEvent.Candidate>? = null
     private var localBudgetInputKey: LocalBudgetInputKey? = null
     private var localBudgetInputSignature = ""
@@ -56,6 +58,7 @@ class ChineseT9CandidatePipeline(
         shownCandidateSignature = ""
         shownCursorContextSignature = ""
         hanziCursorIndex = -1
+        preferLastEnginePageCandidate = null
         filteredPager.reset()
         filteredPagerCandidates = null
     }
@@ -76,6 +79,7 @@ class ChineseT9CandidatePipeline(
         localBudgetCachedPaged = null
         localBudgetCachedPageIndex = -1
         localBudgetCachedNoPage = false
+        localBudgetPageCursorAtEnd = false
     }
 
     val hasLocalBudgetCandidates: Boolean
@@ -130,10 +134,12 @@ class ChineseT9CandidatePipeline(
         layoutHint: FcitxEvent.PagedCandidateEvent.LayoutHint
     ): Boolean {
         val page = bulkCandidateLoader.offset(delta) ?: return false
+        val cursorIndex = if (delta < 0) page.candidates.lastIndex else 0
         bulkFilteredPaged = page.takeUnless { it.candidates.isEmpty() }?.toPagedCandidates(
             layoutHint = layoutHint,
-            cursorIndex = 0
+            cursorIndex = cursorIndex
         )
+        hanziCursorIndex = cursorIndex
         return true
     }
 
@@ -154,7 +160,12 @@ class ChineseT9CandidatePipeline(
         val current = localBudgetPager.currentPage() ?: return false
         val canOffset = if (delta > 0) current.hasNext else current.hasPrev
         if (!canOffset) return false
-        return localBudgetPager.offset(delta) != null
+        val page = localBudgetPager.offset(delta) ?: return false
+        localBudgetPageCursorAtEnd = delta < 0
+        localBudgetCachedPaged = null
+        localBudgetCachedPageIndex = -1
+        hanziCursorIndex = if (localBudgetPageCursorAtEnd) page.candidates.lastIndex else 0
+        return true
     }
 
     fun filterPagedByReadingPrefixes(
@@ -259,7 +270,11 @@ class ChineseT9CandidatePipeline(
         }
         return page.toPagedCandidates(
             layoutHint = data.layoutHint,
-            cursorIndex = 0,
+            cursorIndex = if (localBudgetPageCursorAtEnd) {
+                page.candidates.lastIndex
+            } else {
+                0
+            },
             hasExternalPrev = data.hasPrev,
             hasExternalNext = data.hasNext
         ).also {
@@ -280,13 +295,24 @@ class ChineseT9CandidatePipeline(
         if (signature != shownCandidateSignature ||
             cursorContextSignature != shownCursorContextSignature
         ) {
+            val useLastCandidate = cursorContextSignature == shownCursorContextSignature &&
+                preferLastEnginePageCandidate == true
             shownCandidateSignature = signature
             shownCursorContextSignature = cursorContextSignature
-            hanziCursorIndex = data.candidates.indices.firstOrNull() ?: -1
+            hanziCursorIndex = if (useLastCandidate) {
+                data.candidates.indices.lastOrNull() ?: -1
+            } else {
+                data.candidates.indices.firstOrNull() ?: -1
+            }
+            preferLastEnginePageCandidate = null
         } else if (hanziCursorIndex !in data.candidates.indices) {
             hanziCursorIndex = data.candidates.indices.firstOrNull() ?: -1
         }
         return if (data.cursorIndex == hanziCursorIndex) data else data.copy(cursorIndex = hanziCursorIndex)
+    }
+
+    fun preferCandidateAtNextEnginePageEdge(atEnd: Boolean) {
+        preferLastEnginePageCandidate = atEnd
     }
 
     fun moveHanziCursor(

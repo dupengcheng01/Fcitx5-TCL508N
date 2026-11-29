@@ -189,7 +189,8 @@ internal class SmartEnglishLifecycle(
             predictionGeneration = currentPredictionGeneration,
             paged = if (content.candidates.isNotEmpty()) paged(content.candidates, cursor) else null,
             previewText = previewText,
-            reserveTopReadingRow = content.reserveTopReadingRow
+            reserveTopReadingRow = content.reserveTopReadingRow,
+            hasTypedInput = session.hasDigits
         ).also {
             snapshotKey = key
             snapshotValue = it

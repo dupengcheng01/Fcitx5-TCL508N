@@ -11,7 +11,7 @@ Supported T9 mechanisms:
 - Chinese: Pinyin, mobile Stroke (`笔画九键`, not Wubi 86), Zhuyin, and
   optional continuous prediction.
 - English: multi-tap and predictive Smart English with next-word prediction.
-- Number mode: digits, common operators, and simple expression results.
+- Number mode: literal digit entry; the short `*` symbol surface is the explicit path for operators.
 - Shared physical selection mode for cursor selection and edit actions.
 - Auxiliary Chinese and English handwriting through a transient drawing surface.
 
@@ -24,19 +24,26 @@ The complete scheme-aware contract is recorded in
 `docs/adr/0001-scheme-aware-physical-t9-key-contract.md`. Its main invariants
 are:
 
-- Long `#` cycles top-level Chinese, English, and number modes.
-- Idle long `*` cycles enabled Chinese schemes; short `*` opens punctuation in
-  text modes.
-- Short `#` is Return while idle and commits the visible raw Chinese code while
-  composing.
-- `1` belongs to the active scheme: Pinyin separator, Stroke horizontal token,
-  Zhuyin group, or English case cycle.
-- Long `1..9,0` selects visible shortcut candidates when a candidate owns that
-  shortcut; otherwise it keeps the mode-specific literal/operator behavior.
-- OK/center confirms candidates. `0` is not a universal confirm key because
-  Zhuyin uses it for `ㄧㄨㄩ`.
-- Number mode keeps literal arithmetic behavior and never opens text
-  punctuation.
+- Short `#` cycles top-level Chinese, English, and number modes; long `#` inserts
+  a literal `#` in every mode.
+- Short `*` opens or toggles the active text-mode punctuation surface; long `*`
+  inserts a literal `*`. Number mode uses its own symbol/operator surface on
+  short `*` and inserts `*` on long press.
+- `1` belongs to the active scheme: Pinyin syllable separator, Stroke
+  horizontal token, Zhuyin group, or English case cycle. Number mode sends every
+  digit literally.
+- Numeric keys never select text candidates, including on long press. The
+  D-pad moves the candidate cursor; crossing the first/last candidate moves to
+  the adjacent page. OK/center commits the focused candidate. There is no
+  candidate timeout commit.
+- Candidate UI is visible only while a text composition or punctuation choice
+  is active. It shows at most five candidates per page with the current page
+  number on the right; idle prediction rows do not keep the panel visible.
+- The right soft key is Delete/Clear while the IME owns active input; it does
+  not invoke Back.
+- `0` remains scheme-specific: it confirms in Pinyin/Stroke, enters
+  `ㄧㄨㄩ` in Zhuyin, follows English space/confirm behavior, and is a literal
+  digit in number mode.
 
 Key rules live in the Physical T9 flow. The Android service must not duplicate
 them as fallback branches.
@@ -71,9 +78,10 @@ Long-press and key-pairing state belongs to `PhysicalT9KeyFlowSession`. Device
 events are classified by held duration and repeat state; new rules must not
 reintroduce service-side repeat fallbacks. Chinese composition digits reach the
 engine on release, including the first idle digit: forwarding an idle down
-would start a composition before the press is classified and make the
-literal-digit long press unreachable. Idle Stroke `7..9`, which the engine does
-not use, likewise commit their literal digit on release.
+would start a composition before the press is classified and make the key
+press dispatch twice. Idle Stroke `7..9`, which the engine does not use,
+likewise commit their literal digit on release. Numeric long presses never
+select a candidate.
 
 Multi-tap letters, punctuation previews, and pending partial selections belong
 to one editor. Finishing input finalizes them while that editor is still bound;
@@ -81,8 +89,8 @@ to one editor. Finishing input finalizes them while that editor is still bound;
 precedes it.
 
 Idle long `0` may be configured for voice in Pinyin/Stroke and English, but only
-when no composition, punctuation, multi-tap character, or shortcut candidate
-owns the key. Zhuyin and number mode keep their scheme-specific `0` behavior.
+when no composition, punctuation, or multi-tap character owns the key.
+Zhuyin and number mode keep their scheme-specific `0` behavior.
 
 ## Chinese Composition And Rime
 
@@ -195,11 +203,11 @@ backspace, punctuation, Return, scheme change, or disabled preference
 dismisses that prediction surface.
 
 Visible Chinese predictions join the ordinary T9 candidate snapshot and source
-session. They reuse the accepted bubble geometry, paging, focus, OK selection,
-and long-digit shortcuts rather than creating a second view path. Their focused
-text occupies the reserved top preview row, matching Predictive English without
-adding spaces to Chinese commits. Pinyin and Stroke may use short `0` to accept
-a prediction; Zhuyin keeps `0` as a reading input key.
+session. They reuse the accepted bubble geometry, paging, focus, and OK
+selection rather than creating a second view path. Their focused text occupies
+the reserved top preview row, matching Predictive English without adding spaces
+to Chinese commits. Pinyin and Stroke may use short `0` to accept a prediction;
+Zhuyin keeps `0` as a reading input key.
 
 The single prediction entry in Quick Settings is mode-aware: Chinese shows and
 toggles Predictive Chinese, while English shows and toggles Predictive English.
@@ -251,8 +259,8 @@ Physical punctuation and Return distinguish typed composition from next-word
 prediction: typed candidates commit without a space, while unaccepted
 predictions are discarded. The key flow clears prediction context even before
 model readiness, preventing a late suggestion from crossing that boundary.
-Explicit confirmation through `0`, OK/center, or a candidate shortcut still
-accepts predictions with the existing spacing policy.
+Explicit confirmation through `0` or OK/center still accepts predictions with
+the existing spacing policy. Numeric candidate shortcuts are disabled.
 
 Dictionaries are warmed outside the first-key path. Candidate and prediction
 lookups use immutable revisioned snapshots and sequence/page caches.
@@ -286,7 +294,7 @@ render-ready snapshot containing:
 
 - top preview and optional reading-filter row;
 - bottom candidates, page state, and original source indices;
-- candidate focus and shortcut labels;
+- candidate focus, five-item paging, and the current page indicator;
 - visibility, anchoring, and source interaction identity.
 
 Smart English, Chinese prediction, punctuation, local Chinese pages, bulk
@@ -432,8 +440,9 @@ left/right moves focus, and up/down changes pages on the target physical keypad.
 active, before ordinary Physical T9 routing. Short `1/4/7/*` mirror Emoji,
 Number, handwriting-language switch, and Symbol on the left rail; short `3/6/9`
 mirror editor backspace, Space, and the language-appropriate Comma on the right
-rail. Long digits remain candidate shortcuts. Touch and physical backspace share
-one contract: first cancel a pending handwritten unit; prediction-only state is
+rail. The handwriting strip retains its own mode-specific action rail; text-mode T9
+candidate shortcuts are disabled. Touch and physical backspace share one
+contract: first cancel a pending handwritten unit; prediction-only state is
 dismissed but does not consume deletion; otherwise delete exactly one editor
 unit through the normal service pipeline.
 After commit, an optional learning aid asynchronously queries the bundled Fcitx

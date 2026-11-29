@@ -353,6 +353,10 @@ class T9CandidateUiStateBuilder(
                         usesPendingPunctuation = shownState.usesPendingPunctuation,
                         chineseT9Active = chineseSurface,
                         suppressEmptyCandidates = suppressEmptyCandidates,
+                        hasActiveInput = input.inputPanel.preedit.isNotEmpty() ||
+                            compositionKeyCount > 0 ||
+                            smartEnglishSnapshot?.hasTypedInput == true ||
+                            pendingPunctuationPaged != null,
                         presentationState = t9State,
                         focus = focusPlan.focus
                     )

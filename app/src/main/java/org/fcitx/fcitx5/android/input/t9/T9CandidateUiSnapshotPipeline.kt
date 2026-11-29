@@ -210,12 +210,19 @@ class T9CandidateUiSnapshotPipeline(
 
     fun build(input: T9CandidateUiInputSnapshot): T9CandidateUiSnapshot? {
         val snapshot = stateBuilder.build(input) ?: return null
-        sourceSessions.updateShownState(
-            source = snapshot.interactionState.shownSource,
-            paged = snapshot.shownState.paged,
-            originalIndices = snapshot.shownState.originalIndices,
-            matchedPrefix = snapshot.shownState.matchedPrefix
-        )
+        if (snapshot.renderState.shouldShow) {
+            sourceSessions.updateShownState(
+                source = snapshot.interactionState.shownSource,
+                paged = snapshot.shownState.paged,
+                originalIndices = snapshot.shownState.originalIndices,
+                matchedPrefix = snapshot.shownState.matchedPrefix
+            )
+        } else {
+            // Idle prediction candidates are not an active selection surface. Invalidating the
+            // interaction snapshot keeps OK from selecting a hidden candidate after the panel
+            // has disappeared.
+            sourceSessions.invalidateShownInteraction()
+        }
         lastInput = input
         currentUiSnapshot = snapshot
         return snapshot
@@ -325,6 +332,10 @@ class T9CandidateUiSnapshotPipeline(
         cursorContextSignature: String
     ): FcitxEvent.PagedCandidateEvent.Data =
         sourceSessions.applyChineseHanziCursor(data, cursorContextSignature)
+
+    fun preferCandidateAtNextChineseEnginePageEdge(atEnd: Boolean) {
+        sourceSessions.preferCandidateAtNextChineseEnginePageEdge(atEnd)
+    }
 
     fun moveChineseHanziCursor(
         data: FcitxEvent.PagedCandidateEvent.Data,

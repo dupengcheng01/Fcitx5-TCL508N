@@ -17,7 +17,7 @@ internal class PhysicalT9NumberKeyFlow(
         val digit = PhysicalT9KeyPolicy.t9Digit(input.keyCode)
         return when {
             input.keyCode == KeyEvent.KEYCODE_POUND -> handleNumberPound(input, state)
-            digit != null -> handleNumberDigit(input, state, digit)
+            digit != null -> handleNumberDigit(input, digit)
             input.keyCode == KeyEvent.KEYCODE_STAR -> handleNumberStar(input, state)
             else -> null
         }
@@ -28,67 +28,37 @@ internal class PhysicalT9NumberKeyFlow(
         state: PhysicalT9KeyFlow.State
     ): PhysicalT9KeyFlow.Decision? = when (input.action) {
         KeyEvent.ACTION_DOWN -> {
-            if (input.repeatCount == 0) {
-                session.poundLongPressTriggered = false
-                PhysicalT9KeyFlow.Decision(handled = true)
-            } else if (!session.poundLongPressTriggered && state.heldPastLongPressDelay) {
+            if (input.repeatCount == 0) session.poundLongPressTriggered = false
+            if (!session.poundLongPressTriggered && state.heldPastLongPressDelay && input.repeatCount > 0) {
                 session.poundLongPressTriggered = true
-                PhysicalT9KeyFlow.Decision(
-                    handled = true,
-                    commands = listOf(PhysicalT9KeyFlow.Command.SwitchToNextMode)
-                )
-            } else {
-                PhysicalT9KeyFlow.Decision(handled = true)
             }
+            PhysicalT9KeyFlow.Decision(handled = true)
         }
         KeyEvent.ACTION_UP -> {
-            if (session.poundLongPressTriggered) {
-                session.poundLongPressTriggered = false
-                PhysicalT9KeyFlow.Decision(handled = true)
-            } else {
-                PhysicalT9KeyFlow.Decision(
-                    handled = true,
-                    commands = listOf(PhysicalT9KeyFlow.Command.CommitEnglishPendingOrReturn)
+            val wasLongPress = session.poundLongPressTriggered
+            session.poundLongPressTriggered = false
+            PhysicalT9KeyFlow.Decision(
+                handled = true,
+                commands = listOf(
+                    if (wasLongPress) PhysicalT9KeyFlow.Command.CommitText("#")
+                    else PhysicalT9KeyFlow.Command.SwitchToNextMode
                 )
-            }
+            )
         }
         else -> null
     }
 
     private fun handleNumberDigit(
         input: PhysicalT9KeyHandler.KeyInput,
-        state: PhysicalT9KeyFlow.State,
         digit: Int
     ): PhysicalT9KeyFlow.Decision? = when (input.action) {
-        KeyEvent.ACTION_DOWN -> {
-            if (input.repeatCount == 0) {
-                session.setDigitLongPressFlag(input.keyCode, false)
-                PhysicalT9KeyFlow.Decision(handled = true)
-            } else if (!session.isDigitLongPressFlagSet(input.keyCode) && state.heldPastLongPressDelay) {
-                session.setDigitLongPressFlag(input.keyCode, true)
-                PhysicalT9KeyFlow.Decision(
-                    handled = true,
-                    commands = listOf(
-                        PhysicalT9KeyFlow.Command.CommitNumberOperatorForKey(
-                            keyCode = input.keyCode,
-                            fallbackDigit = digit
-                        )
-                    )
-                )
-            } else {
-                PhysicalT9KeyFlow.Decision(handled = true)
-            }
-        }
+        // Number mode is literal: holding a digit must never open an operator chooser or
+        // reinterpret the key as a candidate shortcut.
+        KeyEvent.ACTION_DOWN -> PhysicalT9KeyFlow.Decision(handled = true)
         KeyEvent.ACTION_UP -> {
-            val wasLongPress = session.isDigitLongPressFlagSet(input.keyCode)
-            session.setDigitLongPressFlag(input.keyCode, false)
             PhysicalT9KeyFlow.Decision(
                 handled = true,
-                commands = if (wasLongPress) {
-                    emptyList()
-                } else {
-                    listOf(PhysicalT9KeyFlow.Command.CommitText(digit.toString()))
-                }
+                commands = listOf(PhysicalT9KeyFlow.Command.CommitText(digit.toString()))
             )
         }
         else -> null
@@ -104,10 +74,7 @@ internal class PhysicalT9NumberKeyFlow(
                 PhysicalT9KeyFlow.Decision(handled = true)
             } else if (!session.isDigitLongPressFlagSet(input.keyCode) && state.heldPastLongPressDelay) {
                 session.setDigitLongPressFlag(input.keyCode, true)
-                PhysicalT9KeyFlow.Decision(
-                    handled = true,
-                    commands = listOf(PhysicalT9KeyFlow.Command.ShowNumberOperatorHintPanel)
-                )
+                PhysicalT9KeyFlow.Decision(handled = true)
             } else {
                 PhysicalT9KeyFlow.Decision(handled = true)
             }
@@ -117,11 +84,10 @@ internal class PhysicalT9NumberKeyFlow(
             session.setDigitLongPressFlag(input.keyCode, false)
             PhysicalT9KeyFlow.Decision(
                 handled = true,
-                commands = if (wasLongPress) {
-                    emptyList()
-                } else {
-                    listOf(PhysicalT9KeyFlow.Command.CommitLiteralStar)
-                }
+                commands = listOf(
+                    if (wasLongPress) PhysicalT9KeyFlow.Command.CommitLiteralStar
+                    else PhysicalT9KeyFlow.Command.ShowNumberOperatorHintPanel
+                )
             )
         }
         else -> null

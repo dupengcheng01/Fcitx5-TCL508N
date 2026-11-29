@@ -57,19 +57,14 @@ internal class PhysicalT9EnglishKeyFlow(
                 setDigitLongPressFlag(input.keyCode, true)
                 Decision(
                     handled = true,
-                    commands = when {
-                        state.hasPendingPunctuation -> listOf(
-                            Command.CommitPendingPunctuationShortcut(KeyEvent.KEYCODE_1)
-                        )
-                        state.isSmartEnglishActive && state.hasSmartEnglishCandidates -> listOf(
-                            Command.CommitSmartEnglishShortcut(KeyEvent.KEYCODE_1)
-                        )
-                        // The pending letter belongs to an earlier key press, so it is kept.
-                        else -> listOf(
-                            Command.CommitMultiTapChar,
-                            Command.CommitText("1"),
-                            Command.FlushEnglishLearningWord
-                        )
+                    commands = buildList {
+                        when {
+                            state.hasPendingPunctuation -> add(Command.CommitPendingPunctuation)
+                            state.isSmartEnglishActive -> add(finishSmartEnglishForBoundary(state))
+                            state.hasMultiTapPendingChar -> add(Command.CommitMultiTapChar)
+                        }
+                        add(Command.CommitText("1"))
+                        add(Command.FlushEnglishLearningWord)
                     }
                 )
             } else {
@@ -126,13 +121,13 @@ internal class PhysicalT9EnglishKeyFlow(
                     handled = true,
                     commands = when {
                         state.hasPendingPunctuation -> listOf(
-                            Command.CommitPendingPunctuationShortcutOrText(
-                                keyCode = input.keyCode,
-                                text = "0"
-                            )
+                            Command.CommitPendingPunctuation,
+                            Command.CommitText("0")
                         )
                         state.hasSmartEnglishCandidates -> listOf(
-                            Command.CommitSmartEnglishShortcut(input.keyCode)
+                            finishSmartEnglishForBoundary(state),
+                            Command.CommitText("0"),
+                            Command.FlushEnglishLearningWord
                         )
                         state.idleLongZeroVoiceEnabled &&
                             !state.hasSmartEnglishDigits &&
@@ -243,7 +238,10 @@ internal class PhysicalT9EnglishKeyFlow(
                 setDigitLongPressFlag(input.keyCode, true)
                 Decision(
                     handled = true,
-                    commands = listOf(Command.CommitPendingPunctuationShortcut(input.keyCode))
+                    commands = listOf(
+                        Command.CommitPendingPunctuation,
+                        Command.AppendSmartEnglishDigit(digit)
+                    )
                 )
             } else {
                 Decision(handled = true)
@@ -282,15 +280,11 @@ internal class PhysicalT9EnglishKeyFlow(
                 session.setSmartEnglishDigitPending(input.keyCode, false)
                 Decision(
                     handled = true,
-                    commands = if (state.hasSmartEnglishCandidates) {
-                        listOf(Command.CommitSmartEnglishShortcut(input.keyCode))
-                    } else {
-                        listOf(
-                            Command.ResetSmartEnglishT9,
-                            Command.CommitText(digit.toString()),
-                            Command.FlushEnglishLearningWord
-                        )
-                    }
+                    commands = listOf(
+                        Command.ResetSmartEnglishT9,
+                        Command.CommitText(digit.toString()),
+                        Command.FlushEnglishLearningWord
+                    )
                 )
             } else {
                 Decision(handled = true)
@@ -390,38 +384,32 @@ internal class PhysicalT9EnglishKeyFlow(
         state: State
     ): Decision? = when (input.action) {
         KeyEvent.ACTION_DOWN -> {
-            if (input.repeatCount == 0) {
-                session.poundLongPressTriggered = false
-                Decision(handled = true)
-            } else if (!session.poundLongPressTriggered && state.heldPastLongPressDelay) {
+            if (input.repeatCount == 0) session.poundLongPressTriggered = false
+            if (!session.poundLongPressTriggered && state.heldPastLongPressDelay && input.repeatCount > 0) {
                 session.poundLongPressTriggered = true
-                Decision(
-                    handled = true,
-                    commands = buildList {
-                        if (state.hasPendingPunctuation) add(Command.CommitPendingPunctuation)
-                        add(Command.SwitchToNextMode)
-                    }
-                )
-            } else {
-                Decision(handled = true)
             }
+            Decision(handled = true)
         }
         KeyEvent.ACTION_UP -> {
-            if (session.poundLongPressTriggered) {
-                session.poundLongPressTriggered = false
-                Decision(handled = true)
-            } else {
-                Decision(
-                    handled = true,
-                    commands = when {
-                        state.hasPendingPunctuation -> listOf(Command.CommitPendingPunctuation)
-                        else -> listOf(
-                            finishSmartEnglishForBoundary(state),
-                            Command.HandleReturnKey
-                        )
+            val wasLongPress = session.poundLongPressTriggered
+            session.poundLongPressTriggered = false
+            Decision(
+                handled = true,
+                commands = if (wasLongPress) {
+                    buildList {
+                        if (state.hasPendingPunctuation) add(Command.CommitPendingPunctuation)
+                        else add(finishSmartEnglishForBoundary(state))
+                        add(Command.CommitText("#"))
+                        add(Command.FlushEnglishLearningWord)
                     }
-                )
-            }
+                } else {
+                    buildList {
+                        if (state.hasPendingPunctuation) add(Command.CommitPendingPunctuation)
+                        else add(finishSmartEnglishForBoundary(state))
+                        add(Command.SwitchToNextMode)
+                    }
+                }
+            )
         }
         else -> null
     }
@@ -441,30 +429,27 @@ internal class PhysicalT9EnglishKeyFlow(
         state: State
     ): Decision? = when (input.action) {
         KeyEvent.ACTION_DOWN -> {
-            if (input.repeatCount == 0) {
-                session.poundLongPressTriggered = false
-                Decision(handled = true)
-            } else if (!session.poundLongPressTriggered && state.heldPastLongPressDelay) {
+            if (input.repeatCount == 0) session.poundLongPressTriggered = false
+            if (!session.poundLongPressTriggered && state.heldPastLongPressDelay && input.repeatCount > 0) {
                 session.poundLongPressTriggered = true
-                Decision(handled = true, commands = listOf(Command.SwitchToNextMode))
-            } else {
-                Decision(handled = true)
             }
+            Decision(handled = true)
         }
         KeyEvent.ACTION_UP -> {
-            if (session.poundLongPressTriggered) {
-                session.poundLongPressTriggered = false
-                Decision(handled = true)
-            } else {
-                Decision(
-                    handled = true,
-                    commands = if (state.hasPendingPunctuation) {
-                        listOf(Command.CommitPendingPunctuation)
+            val wasLongPress = session.poundLongPressTriggered
+            session.poundLongPressTriggered = false
+            Decision(
+                handled = true,
+                commands = buildList {
+                    if (state.hasPendingPunctuation) add(Command.CommitPendingPunctuation)
+                    if (state.hasMultiTapPendingChar) add(Command.CommitMultiTapChar)
+                    if (wasLongPress) {
+                        add(Command.CommitText("#"))
                     } else {
-                        listOf(Command.CommitEnglishPendingOrReturn)
+                        add(Command.SwitchToNextMode)
                     }
-                )
-            }
+                }
+            )
         }
         else -> null
     }

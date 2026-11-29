@@ -28,68 +28,81 @@ measurement as more mechanisms are added.
 
 ### 1. Share semantic roles, not literal digit meanings
 
-`*` is the common symbol-entry key for text schemes. `1` belongs to the active
-input scheme. Number mode remains a deliberate exception because `1` and `*`
-are both literal numeric/operator input.
+The `*` and `#` keys have one predictable physical-phone contract across the
+three top-level modes. Digits remain owned by the active text scheme; they are
+never overloaded as text-candidate shortcuts. Number mode is literal digit
+entry, with symbols reached through its dedicated short-`*` surface.
 
-| Scheme | Short `1` | Long `1` | Short `*` | Long `*` |
-| --- | --- | --- | --- | --- |
-| Pinyin | Syllable separator while composing; literal apostrophe while idle | Candidate shortcut 1 while composing; literal `1` while idle | Commit the highlighted Hanzi without a space, then open Chinese punctuation; open punctuation directly while idle | Insert literal `*` and clear incompatible Chinese composition |
-| Stroke | Horizontal stroke | Candidate shortcut 1; literal `1` when no candidate owns it | Commit the highlighted Hanzi, then open Chinese punctuation | Insert literal `*` |
-| Zhuyin | `ㄅㄆㄇㄈ` group | Candidate shortcut 1; literal `1` when no candidate owns it | Commit the highlighted Hanzi, then open Chinese punctuation | Insert literal `*` |
-| Smart English | Cycle `abc -> Abc -> ABC -> abc` | Candidate shortcut 1; literal `1` when no candidate owns it | Commit typed composition without a space, or dismiss unaccepted prediction, then open English punctuation | Commit typed composition or dismiss prediction, then insert literal `*` |
-| Simple English | Cycle `abc -> Abc -> ABC -> abc` | Literal `1` | Commit the pending multi-tap character, then open English punctuation | Commit pending text and insert literal `*` |
-| Number | Digit `1` | Existing number-operator shortcut | Literal `*` | Open the number operator panel |
+| Mode / scheme | Short `1` | Short `*` | Long `*` | Short `#` | Long `#` |
+| --- | --- | --- | --- | --- | --- |
+| Pinyin | Syllable separator while composing; literal apostrophe while idle | Open/toggle Chinese punctuation | Insert literal `*` | Cycle top-level mode | Insert literal `#` |
+| Stroke | Horizontal stroke | Open/toggle Chinese punctuation | Insert literal `*` | Cycle top-level mode | Insert literal `#` |
+| Zhuyin | `ㄅㄆㄇㄈ` group | Open/toggle Chinese punctuation | Insert literal `*` | Cycle top-level mode | Insert literal `#` |
+| Smart English | Cycle `abc -> Abc -> ABC -> abc` | Open/toggle English punctuation | Insert literal `*` | Cycle top-level mode | Insert literal `#` |
+| Simple English | Cycle `abc -> Abc -> ABC -> abc` | Open/toggle English punctuation | Insert literal `*` | Cycle top-level mode | Insert literal `#` |
+| Number | Literal digit `1` | Open number symbols/operators | Insert literal `*` | Cycle top-level mode | Insert literal `#` |
 
-When punctuation candidates are already visible, another short `*` toggles the
-Chinese or English punctuation set. Numeric candidate shortcuts remain long
-presses on `1..9,0`; moving English case to short `1` must not remove shortcut
-1.
+The top-level short-`#` cycle is Chinese -> English -> number. Pinyin, Stroke,
+and Zhuyin remain Chinese input schemes and are changed through the Rime
+scheme selector, not the top-level mode cycle. The right soft key maps to
+Delete/Clear while the IME owns an active text session; it must not invoke the
+system Back action.
+
+Text candidate navigation is D-pad only. Left/right moves one candidate at a
+time; moving right past the fifth candidate enters the next page at its first
+candidate, and moving left before the first candidate returns to the previous
+page at its last candidate. The page number is displayed at the right side of
+the candidate strip. Numeric candidate shortcuts, including long-press digit
+shortcuts, are disabled for text composition. Candidate selection never commits
+on a timeout; only OK/center (or the scheme-specific short `0` confirmation
+below) commits the focused candidate.
+
+The candidate strip is shown only while the user has active text composition,
+multi-tap input, or a punctuation selection open. Idle next-word prediction
+must not keep the strip visible. The strip shows at most five candidates per
+page and does not create a numeric or alphabetic on-screen keypad.
 
 ### 2. Keep confirmation rules mechanism-specific
 
-`0` cannot be a universal confirm key because Zhuyin needs it for
-`ㄧㄨㄩ`. Physical OK/center remains the universal candidate confirmation.
+`0` cannot be a universal confirm key because Zhuyin needs it for `ㄧㄨㄩ`.
+Physical OK/center remains the universal candidate confirmation.
 
-- Pinyin: short `0` confirms the focused pinyin or Hanzi row; idle `0` inserts
-  a space. When continuous Chinese prediction is visible, short `0` confirms
-  the focused prediction.
+- Pinyin: short `0` confirms the focused Pinyin or Hanzi row; idle `0` inserts
+a space. When continuous Chinese prediction is visible, short `0` confirms
+the focused prediction.
 - Stroke: short `0` confirms the highlighted Hanzi; idle `0` inserts a space.
-  OK/center confirms the same highlighted candidate, including a continuous
-  prediction.
+OK/center confirms the same highlighted candidate, including a continuous
+prediction.
 - Zhuyin: `0` enters `ㄧㄨㄩ`; OK/center confirms the Hanzi candidate.
-- All Chinese schemes: short `#` while composing commits the literal code shown
-  in the top preview, not a Hanzi candidate. Pinyin commits Latin letters
-  without presentation separators, Stroke commits one displayed stroke symbol
-  per key, and Zhuyin commits one resolved Bopomofo symbol per key. An
-  unresolved Zhuyin fallback group is not committed as if it were a reading.
-- English: short `0` confirms with the existing spacing/prediction policy.
-  Short `#` commits typed composition without a space and performs Return.
-  With only next-word prediction, it dismisses the suggestion and performs
-  Return without inserting the suggested word.
-- Number: digits stay literal and short `#` performs return.
+- All Chinese schemes: numeric keys feed the active scheme and never select a
+candidate. Pinyin uses `1` as its syllable separator; Stroke and Zhuyin retain
+their maps below.
+- English: short `0` confirms with the existing spacing/prediction policy or
+inserts a space when no composition is active. Other numeric keys feed
+multi-tap or Smart English T9; a long press may insert that key's literal digit
+but cannot select a candidate.
+- Number: every `0..9` key inserts its digit on release, regardless of hold
+duration. Short `*` opens the number symbol/operator surface. Short `#` cycles
+the top-level mode; long `#` inserts a literal `#`.
 
-Short `#` while Chinese composition is idle always performs Return. Long `#`
-clears incompatible composition and switches to the next top-level mode. Idle
-long `*` cycles the configured Chinese schemes; if only one scheme is enabled,
-it commits a literal star. Short `*` remains punctuation entry and punctuation
-set toggle. This avoids carrying hidden Pinyin, Stroke, or Zhuyin state into
-the next mode without sacrificing Return.
+Short `#` does not perform Return or search in any mode. Long `#` inserts the
+literal character and does not change modes. Long `*` inserts a literal star;
+short `*` opens or toggles the current mode's punctuation/symbol surface.
+Punctuation choices are confirmed with OK/center, and the candidate strip hides
+when the choice is committed or canceled.
 
 Smart English predictions are not pending user input. Punctuation entry,
-literal-star insertion, and Return clear prediction context even if its model
-is still warming up; the suggestion must not reappear when loading completes.
-Only explicit candidate confirmation (`0`, OK/center, a candidate tap, or a
-long digit shortcut) accepts a predicted word. Actual digit composition keeps
-its selected-word commit behavior before punctuation or Return.
+mode switching, literal-star insertion, and Return clear prediction context so
+an unaccepted suggestion is never inserted later. Only explicit candidate
+confirmation (`0` where supported or OK/center) accepts a predicted word.
+Actual digit composition keeps its selected-word commit behavior before
+punctuation or mode switching.
 
 Continuous Chinese prediction is a visible Chinese candidate surface, not a
-hidden composition. OK/center and long `1..9,0` select it. Backspace dismisses
-the prediction before deleting editor text. Short `#` commits the focused
-prediction and performs Return; short `*` commits it and opens Chinese
-punctuation. Neither path inserts a space or continues prediction. Typing a new
-scheme digit replaces prediction with a new composition; Zhuyin's `0` remains a
-reading digit rather than a prediction-confirm shortcut.
+hidden composition. OK/center and Pinyin/Stroke short `0` select it. Backspace
+dismisses the prediction before deleting editor text. Typing a new scheme digit
+replaces prediction with a new composition; Zhuyin's `0` remains a reading
+input key rather than a prediction-confirm key.
 
 ### 3. Use the following Chinese code maps
 
@@ -106,9 +119,10 @@ owns backend spelling:
 | `6` | `UNKNOWN` | 未知笔画 |
 
 Short `7..9` are consumed while Stroke composition is active so digits cannot
-leak into the editor. Their long presses remain candidate shortcuts or literal
-digit fallbacks. The Stroke Adapter translates `UNKNOWN` to a backend query
-without exposing that encoding to the key flow or UI. For the Rime Adapter,
+leak into the editor. Long presses never select candidates; when a scheme does
+not assign a key during composition, its existing literal-digit fallback is
+preserved. The Stroke Adapter translates `UNKNOWN` to a backend query without
+exposing that encoding to the key flow or UI. For the Rime Adapter,
 exact `1..5` codes use one native table prism. Up to two `6` tokens are expanded
 only for the active query (at most 25 indexed lookups), then a bounded result
 pool is deduplicated and reranked by candidate quality. Wildcard combinations
@@ -157,17 +171,10 @@ their normal editor behavior independently of panel visibility.
 
 ### 4. Keep mode switching shallow for users
 
-Long `#` continues to cycle only the top-level modes: Chinese, English, and
-number. Pinyin, Stroke, and Zhuyin are Chinese input schemes, not extra entries
-in that fast cycle.
-
-The top-level **Chinese T9 Schemes** settings page owns the enabled subset.
-Pinyin is the sole default and at least one scheme must remain enabled. Idle
-long `*` cycles enabled schemes in the stable Pinyin -> Stroke -> Zhuyin order;
-the session remembers an in-flight target so rapid holds do not repeatedly
-resolve from a stale Rime status event. Idle short `#` performs Return. The
-existing Rime Dictionary Switch remains the full schema menu and focuses the
-active scheme.
+Short `#` cycles only the top-level modes: Chinese, English, and number. Pinyin,
+Stroke, and Zhuyin are Chinese input schemes, not extra entries in that cycle.
+Long `#` is always literal. The full Rime Dictionary Switch remains the schema
+menu and focuses the active scheme.
 
 The active scheme is shown in the T9 mode label. The Pinyin schema is named
 `拼音九键` rather than the now-ambiguous `中文九键`; the old name remains only
@@ -185,10 +192,7 @@ The default is applied once when that scheme becomes active, not continuously
 enforced, so a user can still make a temporary Rime-side script change. Stroke
 uses Rime's `simplification` option while Pinyin and Zhuyin use
 `traditionalization`; `ChineseT9OutputScriptPolicy` hides that polarity
-difference from settings and the physical-key path. A generation-tagged session
-rejects stale asynchronous assignments, and the platform Adapter applies the
-result through a typed Rime option Interface rather than parsing translated
-status-action labels.
+difference from settings and the physical-key path.
 
 ### 5. Preserve one command-based hot path
 
@@ -279,14 +283,16 @@ Unchanged presentation snapshots do not rebuild or rerender candidate rows.
 
 ## Consequences
 
-- Existing users must relearn that `1` controls English case and `*` opens
-  punctuation. Release notes and physical-key test documentation must call out
-  the change.
-- Pinyin retains its necessary `1` separator without blocking Stroke or
-  Zhuyin.
-- Long-press candidate selection remains uniform across schemes.
-- Number mode intentionally differs from text modes because literal arithmetic
-  input is more important than punctuation-set consistency.
+- Existing users must relearn that short `#` cycles top-level modes, long `#`
+  inserts a literal hash, short `*` opens punctuation/symbols, and long `*`
+  inserts a literal star. Release notes and physical-key test documentation
+  must call out the change.
+- Pinyin retains its necessary `1` separator without blocking Stroke or Zhuyin.
+- Text candidates are selected only with D-pad navigation and OK/center (or
+  the documented scheme-specific `0` action); numeric candidate shortcuts and
+  timeout auto-commit are disabled.
+- Number mode emits digits directly. Its short-`*` surface provides operators
+  without overloading digit keys.
 - Adding Stroke or Zhuyin requires a composition/engine Adapter and snapshots,
   but no new candidate renderer or service-owned key state machine.
 - External schemas, dictionaries, or algorithms require a license audit.

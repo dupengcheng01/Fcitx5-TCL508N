@@ -203,9 +203,8 @@ class T9CandidatePager {
         // Running cost of `current`, so each append is checked without re-measuring the page.
         var currentCost = 0
         candidates.forEach { candidate ->
-            // T9 pages map directly to the physical 1-0 shortcuts, so a page must never expose
-            // more candidates than the user can select by number even when short English words
-            // would fit the character budget.
+            // Keep each physical T9 page compact and predictable on narrow phone displays.
+            // Candidate focus is D-pad driven; digits are reserved for the active input scheme.
             val cost = candidateCost(candidate, widthBudget)
             if (current.isNotEmpty() &&
                 !costFits(current.size + 1, currentCost + cost, budget, widthBudget)

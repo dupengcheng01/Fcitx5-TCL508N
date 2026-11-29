@@ -45,7 +45,8 @@ object PhysicalT9KeyPolicy {
     fun isDeleteKey(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_DEL,
         KeyEvent.KEYCODE_BACK,
-        KeyEvent.KEYCODE_FORWARD_DEL -> true
+        KeyEvent.KEYCODE_FORWARD_DEL,
+        KeyEvent.KEYCODE_SOFT_RIGHT -> true
         else -> false
     }
 
@@ -74,7 +75,9 @@ object PhysicalT9KeyPolicy {
     fun mappedInputModeKey(keyCode: Int): Int = when (confirmAction(keyCode)) {
         ConfirmAction.SELECT -> KeyEvent.KEYCODE_SPACE
         ConfirmAction.RETURN -> KeyEvent.KEYCODE_ENTER
-        null -> if (keyCode == KeyEvent.KEYCODE_BACK) KeyEvent.KEYCODE_DEL else keyCode
+        null -> if (keyCode == KeyEvent.KEYCODE_BACK ||
+            keyCode == KeyEvent.KEYCODE_SOFT_RIGHT
+        ) KeyEvent.KEYCODE_DEL else keyCode
     }
 
     fun isHorizontalFocusKey(keyCode: Int): Boolean = when (focusKey(keyCode)) {

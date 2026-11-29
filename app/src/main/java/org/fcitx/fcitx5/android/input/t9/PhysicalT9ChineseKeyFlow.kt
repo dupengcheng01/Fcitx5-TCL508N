@@ -59,47 +59,38 @@ internal class PhysicalT9ChineseKeyFlow(
     private fun handleChinesePound(
         input: PhysicalT9KeyHandler.KeyInput,
         state: State
-    ): Decision? {
-        if (state.hasChineseComposition) return handleChineseComposingPound(input, state)
-        return when (input.action) {
-            KeyEvent.ACTION_DOWN -> {
-                if (input.repeatCount == 0) {
-                    session.poundLongPressTriggered = false
-                    Decision(handled = true)
-                } else if (!session.poundLongPressTriggered && state.heldPastLongPressDelay) {
-                    session.poundLongPressTriggered = true
-                    Decision(
-                        handled = true,
-                        commands = buildList {
-                            if (state.hasChinesePredictionCandidates) {
-                                add(Command.DismissChinesePrediction)
-                            }
-                            add(Command.SwitchToNextMode)
-                        }
-                    )
-                } else {
-                    Decision(handled = true)
-                }
+    ): Decision? = when (input.action) {
+        KeyEvent.ACTION_DOWN -> {
+            if (input.repeatCount == 0) session.poundLongPressTriggered = false
+            if (!session.poundLongPressTriggered && state.heldPastLongPressDelay && input.repeatCount > 0) {
+                session.poundLongPressTriggered = true
             }
-            KeyEvent.ACTION_UP -> {
-                if (session.poundLongPressTriggered) {
-                    session.poundLongPressTriggered = false
-                    Decision(handled = true)
-                } else {
-                    Decision(
-                        handled = true,
-                        commands = listOf(
-                            if (state.hasChinesePredictionCandidates) {
-                                Command.CommitChineseCandidateAndReturn
-                            } else {
-                                Command.HandleReturnKey
-                            }
-                        )
-                    )
-                }
-            }
-            else -> null
+            Decision(handled = true)
         }
+        KeyEvent.ACTION_UP -> {
+            val wasLongPress = session.poundLongPressTriggered
+            session.poundLongPressTriggered = false
+            if (wasLongPress) {
+                Decision(
+                    handled = true,
+                    commands = buildList {
+                        if (state.hasChineseComposition) add(Command.CommitChineseCodePreview)
+                        if (state.hasChinesePredictionCandidates) add(Command.DismissChinesePrediction)
+                        add(Command.CommitText("#"))
+                    }
+                )
+            } else {
+                Decision(
+                    handled = true,
+                    commands = buildList {
+                        if (state.hasChineseComposition) add(Command.DiscardChineseCompositionForModeSwitch)
+                        if (state.hasChinesePredictionCandidates) add(Command.DismissChinesePrediction)
+                        add(Command.SwitchToNextMode)
+                    }
+                )
+            }
+        }
+        else -> null
     }
 
     private val State.hasChineseComposition: Boolean
@@ -108,40 +99,7 @@ internal class PhysicalT9ChineseKeyFlow(
     private fun handleChineseComposingPound(
         input: PhysicalT9KeyHandler.KeyInput,
         state: State
-    ): Decision? = when (input.action) {
-        KeyEvent.ACTION_DOWN -> {
-            if (input.repeatCount == 0) {
-                session.poundLongPressTriggered = false
-                // Defer composing # until key-up. If it becomes a long press, Rime never sees the
-                // key and cannot open its old expansion list before we switch modes.
-                Decision(handled = true)
-            } else if (!session.poundLongPressTriggered && state.heldPastLongPressDelay) {
-                session.poundLongPressTriggered = true
-                Decision(
-                    handled = true,
-                    commands = listOf(
-                        Command.DiscardChineseCompositionForModeSwitch,
-                        Command.SwitchToNextMode
-                    ),
-                    consumedKeyUp = input.keyCode
-                )
-            } else {
-                Decision(handled = true)
-            }
-        }
-        KeyEvent.ACTION_UP -> {
-            if (session.poundLongPressTriggered) {
-                session.poundLongPressTriggered = false
-                Decision(handled = true)
-            } else {
-                Decision(
-                    handled = true,
-                    commands = listOf(Command.CommitChineseCodePreview)
-                )
-            }
-        }
-        else -> null
-    }
+    ): Decision? = handleChinesePound(input, state)
 
     private fun handleChineseStar(
         input: PhysicalT9KeyHandler.KeyInput,
@@ -155,17 +113,11 @@ internal class PhysicalT9ChineseKeyFlow(
                 setDigitLongPressFlag(input.keyCode, true)
                 Decision(
                     handled = true,
-                    commands = if (state.hasChineseComposition) {
-                        listOf(Command.CommitLiteralStar)
-                    } else {
-                        buildList {
-                            if (state.hasChinesePredictionCandidates) {
-                                add(Command.DismissChinesePrediction)
-                            }
-                            // Product decision: idle long-* owns scheme switching because every
-                            // Chinese scheme needs its digits and idle short-# must remain Return.
-                            add(Command.CycleChineseSchemeOrCommitLiteralStar)
+                    commands = buildList {
+                        if (!state.hasChineseComposition && state.hasChinesePredictionCandidates) {
+                            add(Command.DismissChinesePrediction)
                         }
+                        add(Command.CommitLiteralStar)
                     }
                 )
             } else {
@@ -257,21 +209,14 @@ internal class PhysicalT9ChineseKeyFlow(
                     state.heldPastLongPressDelay
                 ) {
                     setDigitLongPressFlag(input.keyCode, true)
-                    Decision(
-                        handled = true,
-                        commands = listOf(Command.CommitHanziShortcut(input.keyCode))
-                    )
+                    Decision(handled = true)
                 } else {
                     Decision(handled = true)
                 }
             }
             KeyEvent.ACTION_UP -> {
-                val wasLongPress = isDigitLongPressFlagSet(input.keyCode)
                 setDigitLongPressFlag(input.keyCode, false)
-                Decision(
-                    handled = true,
-                    commands = if (wasLongPress) emptyList() else listOf(shortPressCommand)
-                )
+                Decision(handled = true, commands = listOf(shortPressCommand))
             }
             else -> null
         }
@@ -316,11 +261,9 @@ internal class PhysicalT9ChineseKeyFlow(
                 session.deferVoiceInputUntilKeyUp(input.keyCode)
                 Decision(handled = true)
             } else {
-                handleChineseShortcutDigitDown(
+                handleChineseDigitDown(
                     input = input,
                     state = state,
-                    longPressWhenComposing = listOf(Command.CommitHanziShortcut(input.keyCode)),
-                    longPressWhenIdle = listOf(Command.CommitText("0")),
                     shortPressIdleFallsThrough = false
                 )
             }
@@ -353,13 +296,10 @@ internal class PhysicalT9ChineseKeyFlow(
         input: PhysicalT9KeyHandler.KeyInput,
         state: State
     ): Decision? = when (input.action) {
-        KeyEvent.ACTION_DOWN -> handleChineseShortcutDigitDown(
+        KeyEvent.ACTION_DOWN -> handleChineseDigitDown(
             input = input,
             state = state,
-            longPressWhenComposing = listOf(Command.CommitHanziShortcut(input.keyCode)),
-            longPressWhenIdle = listOf(Command.CommitText("1")),
-            shortPressIdleFallsThrough = false,
-            shortPressIdleCommands = emptyList()
+            shortPressIdleFallsThrough = false
         )
         KeyEvent.ACTION_UP -> {
             val wasLongPress = isDigitLongPressFlagSet(input.keyCode)
@@ -367,11 +307,10 @@ internal class PhysicalT9ChineseKeyFlow(
             if (!wasLongPress && state.chineseComposing && state.compositionKeyCount == 0) null else Decision(
                 handled = true,
                 commands = when {
-                    wasLongPress -> emptyList()
                     state.compositionKeyCount > 0 -> listOf(Command.ForwardChineseT9SeparatorShortPress)
                     // Product decision: short 1 has one Pinyin meaning; outside composition the
                     // same key emits the visible apostrophe rather than reverting to digit input.
-                    else -> listOf(Command.CommitText("'"))
+                    else -> listOf(Command.CommitText(if (wasLongPress) "1" else "'"))
                 }
             )
         }
@@ -384,9 +323,7 @@ internal class PhysicalT9ChineseKeyFlow(
         digit: Int
     ): Decision? = when (input.action) {
         KeyEvent.ACTION_DOWN -> {
-            // Forwarding an idle down would start a composition before the press is classified,
-            // so a held key could never reach its literal-digit long press. Idle keys therefore
-            // defer to release, exactly like keys typed while composing.
+            // Idle keys defer to release so they can be sent once as ordinary Rime input.
             val deferIdle = input.repeatCount == 0 &&
                 state.compositionKeyCount == 0 &&
                 !state.chineseComposing
@@ -397,11 +334,9 @@ internal class PhysicalT9ChineseKeyFlow(
                 setDigitLongPressFlag(input.keyCode, false)
                 Decision(handled = true)
             } else {
-                handleChineseShortcutDigitDown(
+                handleChineseDigitDown(
                     input = input,
                     state = state,
-                    longPressWhenComposing = listOf(Command.CommitHanziShortcut(input.keyCode)),
-                    longPressWhenIdle = listOf(Command.CommitText(digit.toString())),
                     shortPressIdleFallsThrough = true
                 )
             }
@@ -411,8 +346,7 @@ internal class PhysicalT9ChineseKeyFlow(
             val deferredIdle = session.consumeDeferredIdleDigit(input.keyCode)
             setDigitLongPressFlag(input.keyCode, false)
             when {
-                wasLongPress -> Decision(handled = true)
-                deferredIdle || state.compositionKeyCount > 0 -> Decision(
+                wasLongPress || deferredIdle || state.compositionKeyCount > 0 -> Decision(
                     handled = true,
                     commands = listOf(Command.ForwardChineseT9KeyShortPress(input.keyCode))
                 )
@@ -441,11 +375,9 @@ internal class PhysicalT9ChineseKeyFlow(
                 setDigitLongPressFlag(input.keyCode, false)
                 Decision(handled = true)
             } else {
-                handleChineseShortcutDigitDown(
+                handleChineseDigitDown(
                     input = input,
                     state = state,
-                    longPressWhenComposing = listOf(Command.CommitHanziShortcut(input.keyCode)),
-                    longPressWhenIdle = listOf(Command.CommitText(digit.toString())),
                     shortPressIdleFallsThrough = true
                 )
             }
@@ -455,8 +387,11 @@ internal class PhysicalT9ChineseKeyFlow(
             val deferredIdle = session.consumeDeferredIdleDigit(input.keyCode)
             setDigitLongPressFlag(input.keyCode, false)
             when {
-                wasLongPress -> Decision(handled = true)
-                deferredIdle -> Decision(
+                wasLongPress && state.compositionKeyCount > 0 -> Decision(
+                    handled = true,
+                    commands = listOf(Command.CommitChineseCodePreview, Command.CommitText(digit.toString()))
+                )
+                deferredIdle || wasLongPress -> Decision(
                     handled = true,
                     commands = listOf(Command.CommitText(digit.toString()))
                 )
@@ -467,41 +402,28 @@ internal class PhysicalT9ChineseKeyFlow(
         else -> null
     }
 
-    private fun handleChineseShortcutDigitDown(
+    private fun handleChineseDigitDown(
         input: PhysicalT9KeyHandler.KeyInput,
         state: State,
-        longPressWhenComposing: List<Command>,
-        longPressWhenIdle: List<Command>,
-        shortPressIdleFallsThrough: Boolean,
-        shortPressIdleCommands: List<Command> = emptyList()
+        shortPressIdleFallsThrough: Boolean
     ): Decision {
         if (input.repeatCount == 0) {
             setDigitLongPressFlag(input.keyCode, false)
             return when {
                 state.compositionKeyCount > 0 -> Decision(handled = true)
-                state.chineseComposing -> Decision(
+                state.chineseComposing || shortPressIdleFallsThrough -> Decision(
                     handled = false,
                     consumedKeyUp = input.keyCode
                 )
-                shortPressIdleFallsThrough -> Decision(
-                    handled = false,
-                    consumedKeyUp = input.keyCode
-                )
-                else -> Decision(handled = true, commands = shortPressIdleCommands)
+                else -> Decision(handled = true)
             }
         }
         if (isDigitLongPressFlagSet(input.keyCode) || !state.heldPastLongPressDelay) {
             return Decision(handled = true)
         }
         setDigitLongPressFlag(input.keyCode, true)
-        return Decision(
-            handled = true,
-            commands = if (state.compositionKeyCount > 0) {
-                longPressWhenComposing
-            } else {
-                longPressWhenIdle
-            }
-        )
+        // Numeric keys only feed the active Chinese scheme. Candidate selection is D-pad and OK.
+        return Decision(handled = true)
     }
 
     private fun handleChinesePendingPunctuation(
@@ -566,14 +488,10 @@ internal class PhysicalT9ChineseKeyFlow(
             setDigitLongPressFlag(input.keyCode, false)
             Decision(
                 handled = true,
-                commands = if (wasLongPress) {
-                    emptyList()
-                } else {
-                    listOf(
-                        Command.CommitPendingPunctuation,
-                        Command.CommitText(digit.toString())
-                    )
-                }
+                commands = listOf(
+                    Command.CommitPendingPunctuation,
+                    Command.CommitText(digit.toString())
+                )
             )
         }
         else -> null
@@ -592,12 +510,7 @@ internal class PhysicalT9ChineseKeyFlow(
                 Decision(handled = true)
             } else {
                 setDigitLongPressFlag(input.keyCode, true)
-                Decision(
-                    handled = true,
-                    commands = listOf(
-                        Command.CommitPendingPunctuationShortcutOrText(input.keyCode, fallbackText)
-                    )
-                )
+                Decision(handled = true)
             }
         } else {
             Decision(handled = true)
@@ -620,32 +533,23 @@ internal class PhysicalT9ChineseKeyFlow(
         state: State
     ): Decision? = when (input.action) {
         KeyEvent.ACTION_DOWN -> {
-            if (input.repeatCount == 0) {
-                session.poundLongPressTriggered = false
-                Decision(handled = true)
-            } else if (!session.poundLongPressTriggered && state.heldPastLongPressDelay) {
+            if (input.repeatCount == 0) session.poundLongPressTriggered = false
+            if (!session.poundLongPressTriggered && state.heldPastLongPressDelay && input.repeatCount > 0) {
                 session.poundLongPressTriggered = true
-                Decision(
-                    handled = true,
-                    commands = listOf(
-                        Command.CommitPendingPunctuation,
-                        Command.SwitchToNextMode
-                    )
-                )
-            } else {
-                Decision(handled = true)
             }
+            Decision(handled = true)
         }
         KeyEvent.ACTION_UP -> {
-            if (session.poundLongPressTriggered) {
-                session.poundLongPressTriggered = false
-                Decision(handled = true)
-            } else {
-                Decision(
-                    handled = true,
-                    commands = listOf(Command.CommitPendingPunctuation)
-                )
-            }
+            val wasLongPress = session.poundLongPressTriggered
+            session.poundLongPressTriggered = false
+            Decision(
+                handled = true,
+                commands = if (wasLongPress) {
+                    listOf(Command.CommitPendingPunctuation, Command.CommitText("#"))
+                } else {
+                    listOf(Command.CommitPendingPunctuation, Command.SwitchToNextMode)
+                }
+            )
         }
         else -> null
     }

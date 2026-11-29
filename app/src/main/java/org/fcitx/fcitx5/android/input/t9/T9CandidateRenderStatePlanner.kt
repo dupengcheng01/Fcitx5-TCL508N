@@ -18,6 +18,7 @@ object T9CandidateRenderStatePlanner {
         val usesPendingPunctuation: Boolean,
         val chineseT9Active: Boolean,
         val suppressEmptyCandidates: Boolean,
+        val hasActiveInput: Boolean,
         val presentationState: T9PresentationState?,
         val focus: T9CandidateFocus
     )
@@ -62,13 +63,12 @@ object T9CandidateRenderStatePlanner {
         )
     }
 
-    private fun shouldShowShortcutLabels(input: Input): Boolean =
-            input.candidates.candidates.isNotEmpty() &&
-            input.presentationState?.candidateStatus == null &&
-            (input.usesSmartEnglish || input.usesPendingPunctuation || input.chineseT9Active)
+    // TCL 508N uses the D-pad for candidate focus. Numeric keys are reserved for text input
+    // and must never be advertised as candidate shortcuts.
+    private fun shouldShowShortcutLabels(input: Input): Boolean = false
 
     private fun shouldShow(input: Input): Boolean =
-        !input.suppressEmptyCandidates && evaluateVisibility(
+        !input.suppressEmptyCandidates && input.hasActiveInput && evaluateVisibility(
             inputPanel = input.inputPanel,
             topReading = input.presentationState?.topReading,
             readingRowVisible = input.presentationState?.readingRowVisible == true,

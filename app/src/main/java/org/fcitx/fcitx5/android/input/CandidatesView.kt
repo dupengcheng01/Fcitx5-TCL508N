@@ -280,6 +280,10 @@ class CandidatesView(
                 return true
             }
 
+            override fun onCandidatePageChanged(delta: Int) {
+                candidatesUi.notePageChanged(delta)
+            }
+
             override fun commitChineseDirectText(
                 text: String,
                 onSelected: (() -> Unit)?
