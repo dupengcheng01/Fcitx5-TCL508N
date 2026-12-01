@@ -59,7 +59,9 @@ object T9CandidateRenderStatePlanner {
             readingOptions = readingOptions,
             pinyinUseT9 = input.chineseT9Active,
             focus = input.focus,
-            preferAboveInputPanel = false,
+            // The candidate bar is chrome, not a cursor popup: it stays directly above the
+            // toolbar so it never jumps with the editor cursor or covers the input line.
+            preferAboveInputPanel = true,
             shouldShow = shouldShow(input)
         )
     }

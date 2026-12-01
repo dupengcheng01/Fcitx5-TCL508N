@@ -25,7 +25,7 @@ class T9CandidateUiStateBuilderTest {
 
         assertNotNull(result)
         assertEquals(1, pipeline.getT9PresentationCount)
-        assertFalse(result!!.renderState.preferAboveInputPanel)
+        assertTrue(result!!.renderState.preferAboveInputPanel)
     }
 
     @Test

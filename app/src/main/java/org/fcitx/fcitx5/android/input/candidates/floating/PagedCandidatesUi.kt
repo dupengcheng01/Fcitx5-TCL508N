@@ -110,6 +110,11 @@ class PagedCandidatesUi(
                     holder.ui.root.updateLayoutParams<ViewGroup.LayoutParams> {
                         width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
                     }
+                    // The bar spans the surface width, so visible candidates share it evenly
+                    // instead of clustering at the leading edge.
+                    (holder.ui.root.layoutParams as? FlexboxLayoutManager.LayoutParams)?.apply {
+                        flexGrow = if (isVertical) 0f else 1f
+                    }
                 }
                 is UiHolder.Pagination -> {
                     val row = renderRows.getOrNull(position) as? Row.Pagination
@@ -123,7 +128,8 @@ class PagedCandidatesUi(
                         width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
                     }
                     (holder.ui.root.layoutParams as? FlexboxLayoutManager.LayoutParams)?.apply {
-                        flexGrow = 1f
+                        // The page indicator keeps its natural width at the trailing edge.
+                        flexGrow = if (isVertical) 1f else 0f
                         alignSelf = if (isVertical) AlignItems.STRETCH else AlignItems.CENTER
                     }
                 }

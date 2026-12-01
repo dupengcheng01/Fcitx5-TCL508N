@@ -74,7 +74,6 @@ import splitties.views.dsl.core.withTheme
 import splitties.views.dsl.core.wrapContent
 import splitties.views.padding
 import kotlin.math.ceil
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 @SuppressLint("ViewConstructor")
@@ -99,7 +98,9 @@ class CandidatesView(
     private val windowRadius = 4
     private val itemPaddingVertical = 0
     private val itemPaddingHorizontal = 2
-    private val horizontalMargin = 8
+    // The candidate strip is a full-width bar pinned directly above the toolbar, so it keeps no
+    // horizontal margin of its own and never offsets itself from the cursor.
+    private val horizontalMargin = 0
     private val bubbleGap = 4
     private val candidateItemSpacing = 4
     private val t9TopBottomRowRatioPercent = 82
@@ -508,7 +509,7 @@ class CandidatesView(
         clipChildren = false
         clipToPadding = false
         addView(candidatesUi.root, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT
         ))
         addView(t9ShortcutCandidatesUi.root, FrameLayout.LayoutParams(
@@ -605,7 +606,6 @@ class CandidatesView(
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
-        setPadding(0, 0, 0, dp(12))
     }
 
     private fun makeBubbleBackground() = GradientDrawable().apply {
@@ -1284,17 +1284,20 @@ class CandidatesView(
         FloatingCandidateWindowController.PositionConfig(
             horizontalMarginPx = horizontalMarginPx,
             shadowOutsetPx = candidateShadowOutsetPx,
-            inputPanelGapPx = dp(4)
+            inputPanelGapPx = dp(2)
         )
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        // Enforce maxWidth so total width never exceeds (parent - 2*margin); ViewGroup does not do this by default
+        // The candidate bar is a full-width strip pinned above the toolbar: its width is the
+        // available surface width, never the width of the current page. Pages therefore keep one
+        // geometry while candidates come and go.
         val maxW = if (maxWidth > 0) maxWidth else Int.MAX_VALUE
-        val mode = MeasureSpec.getMode(widthMeasureSpec)
-        val size = MeasureSpec.getSize(widthMeasureSpec)
-        val constrainedSize = if (mode == MeasureSpec.UNSPECIFIED) maxW else min(size, maxW)
-        val constrainedSpec = MeasureSpec.makeMeasureSpec(constrainedSize, if (mode == MeasureSpec.UNSPECIFIED) MeasureSpec.AT_MOST else mode)
-        super.onMeasure(constrainedSpec, heightMeasureSpec)
+        val widthSpec = if (maxW == Int.MAX_VALUE) {
+            widthMeasureSpec
+        } else {
+            MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.EXACTLY)
+        }
+        super.onMeasure(widthSpec, heightMeasureSpec)
     }
 
     private fun setCandidateWindowVisibilityImmediately(visibility: Int) {
@@ -1319,20 +1322,20 @@ class CandidatesView(
         visibility = INVISIBLE
 
         minWidth = dp(windowMinWidth)
-        val shadowOutset = candidateShadowOutsetPx
-        setPadding(shadowOutset, 0, shadowOutset, shadowOutset)
-        contentWrapper.translationX = -(shadowOutset - horizontalMarginPx).coerceAtLeast(0).toFloat()
+        // The strip is pinned directly above the toolbar and spans the surface width, so it keeps
+        // no padding of its own: the elevation shadow draws outside the view bounds.
+        contentWrapper.translationX = 0f
         clipChildren = false
         clipToPadding = false
         setBackgroundColor(Color.TRANSPARENT)
-        // Two bubbles: bubble1 = first row (width by pinyin), bubble2 = second + third rows
+        // Two bubbles: bubble1 = first row (composition preview), bubble2 = reading + candidate rows
 
         bubble1Wrapper.addView(preeditUi.root, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             preeditRowHeightPx
         ).apply { gravity = Gravity.START or Gravity.TOP })
 
-        // Pinyin bar: width 0 so bubble2 width is driven only by candidates; we sync width after layout.
+        // Pinyin bar: width 0 so the reading row is synced to the candidate row after layout.
         bubble2Wrapper.addView(pinyinRowWrapper, FrameLayout.LayoutParams(
             0,
             pinyinBarRowHeightPx
@@ -1340,17 +1343,17 @@ class CandidatesView(
             gravity = Gravity.START or Gravity.TOP
         })
         bubble2Wrapper.addView(candidateRowWrapper, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT
         ).apply { gravity = Gravity.START or Gravity.TOP })
-        // Bubble 1: width by pinyin content, left-aligned
+        // Bubble 1: full strip width
         contentWrapper.addView(bubble1Wrapper, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { gravity = Gravity.START or Gravity.TOP })
-        // Bubble 2: width by content (candidates row), right edge at content width within margin
+        // Bubble 2: full strip width, candidates share it evenly
         contentWrapper.addView(bubble2Wrapper, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
             gravity = Gravity.START or Gravity.TOP

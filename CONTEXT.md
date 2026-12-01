@@ -337,10 +337,12 @@ Chinese T9 candidates render Hanzi only: the reading comment stays on the
 candidate data because partial selections read their spans from it, but it is
 not drawn. English, number, punctuation, and symbol candidates keep their
 existing display.
-The candidate strip is height-capped at two rows derived from the configured
-candidate font size, line height, and per-row padding. Paging keeps a page
+The candidate strip is a full-width bar pinned two density-independent pixels
+above the toolbar. It is height-capped at two rows derived from the configured
+candidate font size, line height, and per-row padding; with five candidates per
+page it normally reports one row at the tallest visible chip. Paging keeps a page
 inside one row, so the cap is a ceiling for a page that wraps rather than the
-usual strip height; it never replaces the pager as the width authority.
+usual strip height, and it never replaces the pager as the width authority.
 
 Geometry is centralized:
 - `T9CandidateSurfaceGeometry` owns measured candidate and reading-row sizing.
@@ -385,8 +387,10 @@ T9 layout is active, keeps that row's code and key handling intact, and
 restores the full panel for pickers, handwriting, password surfaces, and number
 editors. The toolbar therefore also carries the active input method name and T9
 mode (`InputMethodChromeLabel`), which used to be shown on the T9 space bar;
-`T9Keyboard` still produces the same text for the hidden row. The candidate
-bubble keeps its accepted geometry and floats directly above that toolbar.
+`T9Keyboard` still produces the same text for the hidden row. The candidate bar is
+a full-width strip pinned directly above that toolbar rather than a cursor
+bubble: it keeps one geometry for the whole page, spreads the visible candidates
+evenly across the width, and never follows the editor cursor.
 
 While the compact chrome is visible the IME asks its own window to hide the
 system navigation area (`ImeSystemBarController`, transient bars by swipe) and

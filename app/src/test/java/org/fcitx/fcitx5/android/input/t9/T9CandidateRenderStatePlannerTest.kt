@@ -90,10 +90,10 @@ class T9CandidateRenderStatePlannerTest {
     }
 
     @Test
-    fun chineseAndEnglishUseStableBubblePlacement() {
+    fun candidateBarStaysAboveTheToolbar() {
         val planned = T9CandidateRenderStatePlanner.plan(input(chineseT9Active = true))
 
-        assertFalse(planned.preferAboveInputPanel)
+        assertTrue(planned.preferAboveInputPanel)
     }
 
     @Test
