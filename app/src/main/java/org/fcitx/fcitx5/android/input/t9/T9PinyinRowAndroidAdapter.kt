@@ -53,6 +53,10 @@ class T9PinyinRowAndroidAdapter(
     var usesWindowedDisplay: Boolean = false
         private set
 
+    /** True while the reading chips occupy the compact top row. */
+    val isReadingRowVisible: Boolean
+        get() = rowWrapper.visibility == View.VISIBLE && barView.visibility == View.VISIBLE
+
     fun render(candidates: List<String>, useT9: Boolean): Boolean {
         if (!useT9 || candidates.isEmpty()) {
             clearWindowAndRenderedState()

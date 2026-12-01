@@ -550,6 +550,7 @@ class CandidatesView(
         shortcutCandidateLayout = ::t9ShortcutCandidateLayout,
         onShortcutCandidateMeasured = t9CandidateSurfaceGeometry::observeCandidateVisualWidth,
         setPreferAboveInputPanel = floatingWindowController::setPreferAboveInputPanel,
+        setPreeditRowVisible = ::setPreeditRowVisible,
         showWhenPositioned = floatingWindowController::showWhenPositioned,
         hideSurfaceImmediately = {
             // RecyclerView won't update its items when ancestor view is GONE.
@@ -1124,6 +1125,24 @@ class CandidatesView(
         }
     }
 
+    /**
+     * The composition preview row only exists while the reading chips do not. Hiding its bubble
+     * also removes the gap above the candidate bubble, so the strip never keeps an empty slot.
+     */
+    private fun setPreeditRowVisible(visible: Boolean) {
+        val target = if (visible) VISIBLE else GONE
+        if (bubble1Wrapper.visibility != target) {
+            bubble1Wrapper.visibility = target
+        }
+        (bubble2Wrapper.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+            val margin = if (visible) dp(bubbleGap) else 0
+            if (params.topMargin != margin) {
+                params.topMargin = margin
+                bubble2Wrapper.layoutParams = params
+            }
+        }
+    }
+
     private fun preparedT9PinyinMeasurePaint(): TextPaint {
         val textSizePx = compactTopRowFontSizeSp * ctx.resources.displayMetrics.scaledDensity
         val font = prefs.keyboard.inputUiFont.getValue()
@@ -1284,11 +1303,10 @@ class CandidatesView(
         FloatingCandidateWindowController.PositionConfig(
             horizontalMarginPx = horizontalMarginPx,
             shadowOutsetPx = candidateShadowOutsetPx,
-            inputPanelGapPx = candidateBarGapPx
+            // The bar sits flush on the toolbar: any transparent gap between them would be a band
+            // of empty screen once its height is reported as IME inset.
+            inputPanelGapPx = 0
         )
-
-    /** Gap between the candidate bar and the toolbar it sits on. */
-    private val candidateBarGapPx: Int get() = dp(2)
 
     /** Last reserve reported to the IME insets, so unchanged layouts do not request a refresh. */
     private var reportedReserveHeightPx = 0
@@ -1298,7 +1316,7 @@ class CandidatesView(
      * reports it as inset so the editor is never drawn underneath the bar.
      */
     fun candidateReserveHeightPx(): Int =
-        if (visibility == VISIBLE) height + candidateBarGapPx else 0
+        if (visibility == VISIBLE) height else 0
 
     private fun reportCandidateReserveHeight() {
         val reserve = candidateReserveHeightPx()

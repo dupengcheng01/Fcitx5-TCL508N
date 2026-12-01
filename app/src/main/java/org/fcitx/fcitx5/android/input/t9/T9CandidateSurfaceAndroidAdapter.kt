@@ -23,11 +23,13 @@ class T9CandidateSurfaceAndroidAdapter(
     private val shortcutCandidateLayout: (FcitxEvent.PagedCandidateEvent.Data) -> T9ShortcutCandidateLayout,
     private val onShortcutCandidateMeasured: (generationId: Long, widthPx: Int?) -> Unit,
     private val setPreferAboveInputPanel: (Boolean) -> Unit,
+    private val setPreeditRowVisible: (Boolean) -> Unit,
     private val showWhenPositioned: (contentReady: Boolean) -> Unit,
     private val hideSurfaceImmediately: () -> Unit
 ) : T9CandidateUiRenderer.Delegate {
     private var lastRenderedFocus = T9CandidateFocus.BOTTOM
     private var activeGenerationId = 0L
+    private var reservePreeditRow = false
 
     fun beginFrame(generationId: Long) {
         activeGenerationId = generationId
@@ -39,11 +41,23 @@ class T9CandidateSurfaceAndroidAdapter(
 
     override fun renderPreedit(panel: FcitxEvent.InputPanelEvent.Data, reserveRow: Boolean) {
         preeditUi.update(panel)
+        reservePreeditRow = reserveRow
+        applyPreeditRowVisibility()
+    }
+
+    /**
+     * The compact chrome has exactly one pinyin row. While the reading chips are on screen they
+     * carry the composition, so the duplicate preview row must not add a second line; when the
+     * chips are gone the preview row is the only place the composition can be read.
+     */
+    private fun applyPreeditRowVisibility() {
         preeditUi.root.visibility = when {
+            pinyinRowAdapter.isReadingRowVisible -> View.GONE
             preeditUi.visible -> View.VISIBLE
-            reserveRow -> View.INVISIBLE
+            reservePreeditRow -> View.INVISIBLE
             else -> View.GONE
         }
+        setPreeditRowVisible(preeditUi.root.visibility != View.GONE)
     }
 
     override fun renderCandidates(
@@ -118,11 +132,17 @@ class T9CandidateSurfaceAndroidAdapter(
         return rendered
     }
 
-    override fun renderPinyin(readingOptions: List<String>, pinyinUseT9: Boolean): Boolean =
-        pinyinRowAdapter.render(readingOptions, pinyinUseT9)
+    override fun renderPinyin(readingOptions: List<String>, pinyinUseT9: Boolean): Boolean {
+        val rendered = pinyinRowAdapter.render(readingOptions, pinyinUseT9)
+        applyPreeditRowVisibility()
+        return rendered
+    }
 
-    override fun syncPinyinLayout(): Boolean =
-        pinyinRowAdapter.syncVisibleLayout()
+    override fun syncPinyinLayout(): Boolean {
+        val synced = pinyinRowAdapter.syncVisibleLayout()
+        applyPreeditRowVisibility()
+        return synced
+    }
 
     override fun renderFocus(focus: T9CandidateFocus) {
         val topFocused = focus == T9CandidateFocus.TOP
@@ -150,8 +170,9 @@ class T9CandidateSurfaceAndroidAdapter(
         orientation: FloatingCandidatesOrientation
     ) {
         preeditUi.update(inputPanel)
-        preeditUi.root.visibility = View.GONE
+        reservePreeditRow = false
         pinyinRowAdapter.clear()
+        applyPreeditRowVisibility()
         resetFocus()
         candidatesUi.update(emptyPaged, orientation)
         shortcutCandidatesUi.root.visibility = View.GONE

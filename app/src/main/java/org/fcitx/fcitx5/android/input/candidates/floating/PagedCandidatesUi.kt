@@ -20,6 +20,7 @@ import com.google.android.flexbox.AlignItems
 import com.google.android.flexbox.FlexDirection
 import com.google.android.flexbox.FlexWrap
 import com.google.android.flexbox.FlexboxLayoutManager
+import com.google.android.flexbox.JustifyContent
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.core.FcitxEvent.PagedCandidateEvent.LayoutHint
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -110,11 +111,6 @@ class PagedCandidatesUi(
                     holder.ui.root.updateLayoutParams<ViewGroup.LayoutParams> {
                         width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
                     }
-                    // The bar spans the surface width, so visible candidates share it evenly
-                    // instead of clustering at the leading edge.
-                    (holder.ui.root.layoutParams as? FlexboxLayoutManager.LayoutParams)?.apply {
-                        flexGrow = if (isVertical) 0f else 1f
-                    }
                 }
                 is UiHolder.Pagination -> {
                     val row = renderRows.getOrNull(position) as? Row.Pagination
@@ -128,7 +124,6 @@ class PagedCandidatesUi(
                         width = if (isVertical) MATCH_PARENT else WRAP_CONTENT
                     }
                     (holder.ui.root.layoutParams as? FlexboxLayoutManager.LayoutParams)?.apply {
-                        // The page indicator keeps its natural width at the trailing edge.
                         flexGrow = if (isVertical) 1f else 0f
                         alignSelf = if (isVertical) AlignItems.STRETCH else AlignItems.CENTER
                     }
@@ -296,9 +291,13 @@ class PagedCandidatesUi(
             if (isVertical) {
                 flexDirection = FlexDirection.COLUMN
                 alignItems = AlignItems.STRETCH
+                justifyContent = JustifyContent.FLEX_START
             } else {
                 flexDirection = FlexDirection.ROW
                 alignItems = AlignItems.BASELINE
+                // Chips keep their natural text width and share the full-width bar with even
+                // gaps; the page indicator stays at the trailing edge.
+                justifyContent = JustifyContent.SPACE_BETWEEN
             }
         }
     }

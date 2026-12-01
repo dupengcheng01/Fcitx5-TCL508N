@@ -337,12 +337,16 @@ Chinese T9 candidates render Hanzi only: the reading comment stays on the
 candidate data because partial selections read their spans from it, but it is
 not drawn. English, number, punctuation, and symbol candidates keep their
 existing display.
-The candidate strip is a full-width bar pinned two density-independent pixels
-above the toolbar. It is height-capped at two rows derived from the configured
-candidate font size, line height, and per-row padding; with five candidates per
-page it normally reports one row at the tallest visible chip. Paging keeps a page
-inside one row, so the cap is a ceiling for a page that wraps rather than the
-usual strip height, and it never replaces the pager as the width authority.
+The candidate strip is a full-width bar pinned flush on the toolbar. It is
+height-capped at two rows derived from the configured candidate font size, line
+height, and per-row padding; with five candidates per page it normally reports
+one row at the tallest visible chip. Paging keeps a page inside one row, so the
+cap is a ceiling for a page that wraps rather than the usual strip height, and
+it never replaces the pager as the width authority. Candidate chips keep their
+natural text width and are distributed across the bar with the page indicator at
+the trailing edge. The compact chrome shows exactly one pinyin row: the reading
+chips while they are on screen, otherwise the composition preview; the two never
+appear together, so the strip cannot grow a second pinyin line.
 
 Geometry is centralized:
 - `T9CandidateSurfaceGeometry` owns measured candidate and reading-row sizing.
