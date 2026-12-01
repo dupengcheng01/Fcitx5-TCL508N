@@ -221,7 +221,8 @@ class T9CandidateUiRendererTest {
             orientation: FloatingCandidatesOrientation,
             showShortcutLabels: Boolean,
             shortcutStyle: T9ShortcutCandidateStyle,
-            candidateStatus: T9CandidateStatus?
+            candidateStatus: T9CandidateStatus?,
+            hideComment: Boolean
         ) {
             candidateStatuses += candidateStatus
         }

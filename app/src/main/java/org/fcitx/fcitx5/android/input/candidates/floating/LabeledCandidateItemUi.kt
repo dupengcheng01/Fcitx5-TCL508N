@@ -107,7 +107,8 @@ class LabeledCandidateItemUi(
         t9InputModeEnabled: Boolean = false,
         shortcutLabel: String? = null,
         shortcutMaxWidthPx: Int? = null,
-        shortcutUsesNaturalTailWidth: Boolean = false
+        shortcutUsesNaturalTailWidth: Boolean = false,
+        hideComment: Boolean = false
     ) {
         val usesShortcutLabel = t9InputModeEnabled && shortcutLabel != null
         lastShortcutUsesNaturalTailWidth = usesShortcutLabel && shortcutUsesNaturalTailWidth
@@ -142,7 +143,8 @@ class LabeledCandidateItemUi(
             inactiveRow = inactiveRow,
             t9InputModeEnabled = t9InputModeEnabled,
             shortcutLabel = shortcutLabel,
-            shortcutMaxWidthPx = shortcutMaxWidthPx
+            shortcutMaxWidthPx = shortcutMaxWidthPx,
+            hideComment = hideComment
         )
     }
 
@@ -152,7 +154,8 @@ class LabeledCandidateItemUi(
         inactiveRow: Boolean = false,
         t9InputModeEnabled: Boolean = false,
         shortcutLabel: String? = null,
-        shortcutMaxWidthPx: Int? = null
+        shortcutMaxWidthPx: Int? = null,
+        hideComment: Boolean = false
     ) {
         applyShortcutWidthLimit(if (t9InputModeEnabled && shortcutLabel != null) shortcutMaxWidthPx else null)
         val labelFg = when {
@@ -178,12 +181,21 @@ class LabeledCandidateItemUi(
             }
             shortcutText.visibility = View.VISIBLE
         } else {
-            val key = SpannedTextKey(candidate.label, candidate.text, candidate.comment, labelFg, fg, altFg)
+            val key = SpannedTextKey(
+                candidate.label,
+                candidate.text,
+                if (hideComment) "" else candidate.comment,
+                labelFg,
+                fg,
+                altFg
+            )
             if (renderedTextKey != key) {
                 candidateText.text = buildSpannedString {
                     color(labelFg) { append(candidate.label) }
                     color(fg) { append(candidate.text) }
-                    if (candidate.comment.isNotBlank()) {
+                    // Chinese T9 candidates must read as Hanzi only. The comment stays on the
+                    // candidate itself because partial selections read their spans from it.
+                    if (!hideComment && candidate.comment.isNotBlank()) {
                         append(" ")
                         color(altFg) { append(candidate.comment) }
                     }

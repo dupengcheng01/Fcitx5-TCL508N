@@ -333,9 +333,16 @@ The compact top preview is always a single-line viewport and keeps the active
 tail visible when a long reading exceeds the screen width. Fixed-height T9
 preedit centers its lone visible row, and compact text rows use representative
 glyph bounds for a stable optical baseline across custom fonts.
+Chinese T9 candidates render Hanzi only: the reading comment stays on the
+candidate data because partial selections read their spans from it, but it is
+not drawn. English, number, punctuation, and symbol candidates keep their
+existing display.
+The candidate strip is height-capped at two rows derived from the configured
+candidate font size, line height, and per-row padding. Paging keeps a page
+inside one row, so the cap is a ceiling for a page that wraps rather than the
+usual strip height; it never replaces the pager as the width authority.
 
 Geometry is centralized:
-
 - `T9CandidateSurfaceGeometry` owns measured candidate and reading-row sizing.
 - `T9CandidateWidthBudget` is the shared row-width model for both paging and
   Android layout. It uses natural candidate widths, fixed inter-item spacing,
@@ -370,6 +377,22 @@ slot; temporary clipboard or inline-suggestion content changes that slot to a
 Back action so the toolbar remains reachable. Voice, undo, redo, text editing,
 clipboard, and hide-keyboard actions are independently configurable. Quick
 Settings is fixed and cannot be removed.
+
+The compact T9 chrome is the product layout for physical-key phones: the
+on-screen panel is the toolbar alone, because the hardware keypad provides every
+text key. `InputView` collapses the on-screen key row to zero height while the
+T9 layout is active, keeps that row's code and key handling intact, and
+restores the full panel for pickers, handwriting, password surfaces, and number
+editors. The toolbar therefore also carries the active input method name and T9
+mode (`InputMethodChromeLabel`), which used to be shown on the T9 space bar;
+`T9Keyboard` still produces the same text for the hidden row. The candidate
+bubble keeps its accepted geometry and floats directly above that toolbar.
+
+While the compact chrome is visible the IME asks its own window to hide the
+system navigation area (`ImeSystemBarController`, transient bars by swipe) and
+restores it when the window is hidden or a full on-screen surface returns. The
+request never touches global settings, so a ROM that refuses it simply keeps
+the navigation area.
 
 Voice selection is an enabled IME target with an optional subtype. Explicit
 preferences support standalone voice IMEs without subtype metadata; automatic

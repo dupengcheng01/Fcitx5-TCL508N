@@ -252,13 +252,30 @@ class InputView(
         t9KeyboardHeightPercentLandscape,
     )
 
+    /**
+     * Compact T9 chrome: the toolbar is the whole on-screen panel because the physical keypad
+     * provides every key. The on-screen key row would otherwise reserve 10-15% of the display.
+     */
+    private var t9ChromeCollapsed = false
+
+    /** Notified when the compact T9 chrome appears or gives way to a full on-screen surface. */
+    var onT9ChromeCollapsedChanged: ((Boolean) -> Unit)? = null
+
+    val isT9ChromeCompact: Boolean
+        get() = t9ChromeCollapsed
+
+    private fun evaluateT9ChromeCollapsed(): Boolean =
+        isT9KeyboardActive &&
+            keyboardWindow.isCurrentLayoutT9() &&
+            !keyboardWindow.isPasswordPeekMode()
+
     private val keyboardHeightPx: Int
         get() {
             val height = fullKeyboardHeightPx
             if (keyboardWindow.isPasswordPeekMode()) {
                 return height / TemporaryFullKeyboard.RowCount
             }
-            return height
+            return if (evaluateT9ChromeCollapsed()) 0 else height
         }
 
     private val fullKeyboardHeightPx: Int
@@ -439,9 +456,13 @@ class InputView(
 
     private fun updateKeyboardSize() {
         if (windowManager.view.layoutParams == null) return
+        val collapsed = evaluateT9ChromeCollapsed()
         windowManager.view.updateLayoutParams {
             height = keyboardHeightPx
         }
+        // The T9 window keeps zero height in compact chrome. Hiding the host as well prevents a
+        // zero-height keyboard from receiving touch or measurement while it stays attached.
+        windowManager.view.visibility = if (collapsed) GONE else VISIBLE
         bottomPaddingSpace.updateLayoutParams {
             height = keyboardBottomPaddingPx
         }
@@ -475,6 +496,10 @@ class InputView(
         preedit.ui.root.setPadding(sidePadding, 0, sidePadding, 0)
         kawaiiBar.view.setPadding(sidePadding, 0, sidePadding, 0)
         passwordInputPreview.setPadding(sidePadding + dp(8), 0, sidePadding + dp(8), dp(6))
+        if (t9ChromeCollapsed != collapsed) {
+            t9ChromeCollapsed = collapsed
+            onT9ChromeCollapsedChanged?.invoke(collapsed)
+        }
         keyboardView.post {
             service.requestImeInsetsRefresh()
         }
@@ -680,6 +705,7 @@ class InputView(
 
     override fun onDetachedFromWindow() {
         passwordInputPreviewBlinkHandler.removeCallbacks(passwordInputPreviewBlinkRunnable)
+        onT9ChromeCollapsedChanged = null
         keyboardWindow.onLayoutChanged = null
         keyboardWindow.onHeightChanged = null
         windowManager.onActiveWindowChanged = null

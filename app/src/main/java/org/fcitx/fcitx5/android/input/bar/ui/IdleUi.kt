@@ -5,6 +5,8 @@
 package org.fcitx.fcitx5.android.input.bar.ui
 
 import android.content.Context
+import android.graphics.Typeface
+import android.text.TextUtils
 import android.transition.Slide
 import android.transition.TransitionManager
 import android.transition.TransitionSet
@@ -17,6 +19,7 @@ import android.widget.ViewAnimator
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.input.InputUiFont
 import org.fcitx.fcitx5.android.input.bar.KawaiiBarComponent
 import org.fcitx.fcitx5.android.input.bar.ui.idle.ButtonsBarUi
 import org.fcitx.fcitx5.android.input.bar.ui.idle.ClipboardSuggestionUi
@@ -38,6 +41,8 @@ import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.matchParent
+import splitties.views.dsl.core.textView
+import splitties.views.dsl.core.wrapContent
 import timber.log.Timber
 
 class IdleUi(
@@ -69,6 +74,25 @@ class IdleUi(
     private val leadingButton = ToolButton(ctx, R.drawable.ic_baseline_keyboard_voice_24, theme)
 
     val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, theme)
+
+    /**
+     * Active input method and T9 mode, right-aligned on the toolbar. The compact T9 layout hides
+     * the on-screen key row that used to carry this text, but the name must stay visible.
+     */
+    private val inputMethodLabel = textView {
+        InputUiFont.applyTo(this, Typeface.NORMAL)
+        setTextColor(theme.keyTextColor)
+        gravity = Gravity.CENTER_VERTICAL or Gravity.END
+        textSize = 11f
+        isSingleLine = true
+        includeFontPadding = false
+        ellipsize = TextUtils.TruncateAt.END
+        // A long input method name must never push the toolbar buttons out of the bar.
+        maxWidth = dp(INPUT_METHOD_LABEL_MAX_WIDTH)
+        setPadding(dp(4), 0, dp(4), 0)
+        isFocusable = false
+        isFocusableInTouchMode = false
+    }
 
     val buttonsUi = ButtonsBarUi(ctx, theme)
 
@@ -113,9 +137,13 @@ class IdleUi(
             endOfParent()
             centerVertically()
         })
+        add(inputMethodLabel, lParams(wrapContent, matchParent) {
+            before(hideKeyboardButton)
+            centerVertically()
+        })
         add(animator, lParams(matchConstraints, matchParent) {
             after(leadingButton)
-            before(hideKeyboardButton)
+            before(inputMethodLabel)
             centerVertically()
         })
     }
@@ -143,6 +171,12 @@ class IdleUi(
     fun setShowToolbarCallback(callback: View.OnClickListener) {
         showToolbarCallback = callback
         updateLeadingButton()
+    }
+
+    fun setInputMethodLabel(label: String) {
+        if (inputMethodLabel.text == label) return
+        inputMethodLabel.text = label
+        inputMethodLabel.contentDescription = label
     }
 
     private fun updateLeadingButton() {
@@ -243,5 +277,9 @@ class IdleUi(
         }
         currentState = state
         updateLeadingButton()
+    }
+
+    companion object {
+        private const val INPUT_METHOD_LABEL_MAX_WIDTH = 96
     }
 }

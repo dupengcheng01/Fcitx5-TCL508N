@@ -20,7 +20,12 @@ data class T9CandidateRenderState(
     val focus: T9CandidateFocus,
     val preferAboveInputPanel: Boolean,
     val shouldShow: Boolean,
-    val candidateStatus: T9CandidateStatus? = null
+    val candidateStatus: T9CandidateStatus? = null,
+    /**
+     * Chinese candidates carry the syllable reading as a display comment. The compact T9 chrome
+     * shows Hanzi only; the comment itself stays on the candidate for partial selections.
+     */
+    val hideCandidateComment: Boolean = false
 ) {
     val preeditSnapshot: T9PreeditSnapshot by lazy(LazyThreadSafetyMode.NONE) {
         T9CandidateSnapshots.preedit(panel, reservePreeditRow)
@@ -69,7 +74,8 @@ object T9CandidateRenderer {
         val nextCandidate = next.candidateSnapshot
         val candidateContentChanged =
             previousCandidate.contentSignature != nextCandidate.contentSignature ||
-                previous.candidateStatus != next.candidateStatus
+                previous.candidateStatus != next.candidateStatus ||
+                previous.hideCandidateComment != next.hideCandidateComment
         val pinyinChanged = previous.pinyinSnapshot != next.pinyinSnapshot
         return T9CandidateRenderPatch(
             preedit = previous.preeditSnapshot != next.preeditSnapshot,

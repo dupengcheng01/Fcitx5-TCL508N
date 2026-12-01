@@ -53,6 +53,7 @@ object T9CandidateRenderStatePlanner {
                 T9ShortcutCandidateStyle.ADAPTIVE_TAIL
             },
             candidateStatus = input.presentationState?.candidateStatus,
+            hideCandidateComment = input.chineseT9Active,
             reservePreeditRow = !input.suppressEmptyCandidates &&
                 input.presentationState?.reserveTopReadingRow == true,
             readingOptions = readingOptions,

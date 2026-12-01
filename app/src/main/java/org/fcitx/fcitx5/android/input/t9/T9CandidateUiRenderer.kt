@@ -19,7 +19,8 @@ class T9CandidateUiRenderer(
             orientation: FloatingCandidatesOrientation,
             showShortcutLabels: Boolean,
             shortcutStyle: T9ShortcutCandidateStyle,
-            candidateStatus: T9CandidateStatus?
+            candidateStatus: T9CandidateStatus?,
+            hideComment: Boolean
         )
         fun renderCandidateSelection(candidates: FcitxEvent.PagedCandidateEvent.Data): Boolean
         fun renderPinyin(readingOptions: List<String>, pinyinUseT9: Boolean): Boolean
@@ -93,7 +94,8 @@ class T9CandidateUiRenderer(
                     orientation = next.orientation,
                     showShortcutLabels = next.showShortcutLabels,
                     shortcutStyle = next.shortcutStyle,
-                    candidateStatus = next.candidateStatus
+                    candidateStatus = next.candidateStatus,
+                    hideComment = next.hideCandidateComment
                 )
             }
         }

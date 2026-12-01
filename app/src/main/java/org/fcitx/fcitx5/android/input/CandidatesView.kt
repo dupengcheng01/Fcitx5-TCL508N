@@ -331,6 +331,7 @@ class CandidatesView(
         showPaginationArrows,
         dp(windowRadius),
         dp(candidateItemSpacing),
+        maxCandidateSurfaceHeightPx,
         onCandidateClick = { shownIndex ->
             service.moveT9CandidateFocus(T9CandidateFocus.BOTTOM)
             updateT9FocusIndicator()
@@ -566,6 +567,19 @@ class CandidatesView(
             val dm = ctx.resources.displayMetrics
             val linePx = (fontSize * dm.scaledDensity * 1.2f).toInt()
             return linePx + 2 * dpCandidates(itemPaddingVertical)
+        }
+
+    /**
+     * Ceiling for the candidate strip: two rows of the configured candidate font including the
+     * per-row vertical padding. Paging normally keeps a page inside a single row, so this is a
+     * hard bound rather than the height the strip reports.
+     */
+    private val maxCandidateSurfaceHeightPx: Int
+        get() {
+            val dm = ctx.resources.displayMetrics
+            val rowPx = ceil(fontSize * dm.scaledDensity * T9_CANDIDATE_ROW_LINE_HEIGHT_EM).toInt() +
+                2 * dpCandidates(itemPaddingVertical)
+            return rowPx * T9_CANDIDATE_MAX_ROWS
         }
 
     private val compactTopRowHeightPx: Int
@@ -1390,5 +1404,7 @@ class CandidatesView(
         private const val T9_PINYIN_ROW_FOLDED_EDGE_SAFETY_DP = 2
         private const val T9_PAGINATION_WIDTH_DP = 20
         private const val T9_CANDIDATE_TEXT_WIDTH_CACHE_SIZE = 512
+        private const val T9_CANDIDATE_MAX_ROWS = 2
+        private const val T9_CANDIDATE_ROW_LINE_HEIGHT_EM = 1.35f
     }
 }

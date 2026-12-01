@@ -9,6 +9,7 @@ import android.content.Context
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.input.InputMethodChromeLabel
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import splitties.views.imageResource
 
@@ -56,11 +57,7 @@ class T9Keyboard(
 
     private fun updateSpaceText() {
         val ime = lastIme ?: return
-        val suffix = t9ModeLabel ?: ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }
-        space.mainText.text = buildString {
-            append(ime.displayName)
-            suffix?.let { append(" ($it)") }
-        }
+        space.mainText.text = InputMethodChromeLabel.format(ime, t9ModeLabel)
     }
 
     /**

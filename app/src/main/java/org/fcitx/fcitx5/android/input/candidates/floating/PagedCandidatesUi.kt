@@ -27,7 +27,6 @@ import org.fcitx.fcitx5.android.input.t9.T9ResponsivenessTrace
 import kotlin.math.roundToInt
 import splitties.dimensions.dp
 import splitties.views.dsl.core.Ui
-import splitties.views.dsl.recyclerview.recyclerView
 
 class PagedCandidatesUi(
     override val ctx: Context,
@@ -36,6 +35,8 @@ class PagedCandidatesUi(
     private val showPaginationArrows: Boolean,
     private val highlightCornerRadiusPx: Int,
     private val itemSpacingPx: Int,
+    /** Hard ceiling for the candidate strip in px; 0 leaves the measurement unbounded. */
+    private val maxContentHeightPx: Int,
     private val onCandidateClick: (Int) -> Unit,
     private val onPrevPage: () -> Unit,
     private val onNextPage: () -> Unit
@@ -45,6 +46,7 @@ class PagedCandidatesUi(
 
     private var isVertical = false
     private var highlightActive = true
+    private var hideCandidateComment = false
     private var currentPageNumber = 1
 
     private val highlightOverflowPaddingPx =
@@ -55,7 +57,8 @@ class PagedCandidatesUi(
             val position: Int,
             val candidate: FcitxEvent.Candidate,
             val active: Boolean,
-            val inactiveRow: Boolean
+            val inactiveRow: Boolean,
+            val hideComment: Boolean
         ) : Row()
         data class Pagination(
             val hasPrev: Boolean,
@@ -64,7 +67,7 @@ class PagedCandidatesUi(
         ) : Row()
     }
 
-    private var renderRows: List<Row> = rowsFor(data, highlightActive)
+    private var renderRows: List<Row> = emptyList()
 
     sealed class UiHolder(open val ui: Ui) : RecyclerView.ViewHolder(ui.root) {
         class Candidate(override val ui: LabeledCandidateItemUi) : UiHolder(ui)
@@ -150,7 +153,8 @@ class PagedCandidatesUi(
                 inactiveRow = row.inactiveRow,
                 t9InputModeEnabled = false,
                 shortcutLabel = null,
-                shortcutMaxWidthPx = null
+                shortcutMaxWidthPx = null,
+                hideComment = row.hideComment
             )
         }
 
@@ -162,7 +166,8 @@ class PagedCandidatesUi(
                 inactiveRow = row.inactiveRow,
                 t9InputModeEnabled = false,
                 shortcutLabel = null,
-                shortcutMaxWidthPx = null
+                shortcutMaxWidthPx = null,
+                hideComment = row.hideComment
             )
         }
     }
@@ -170,7 +175,22 @@ class PagedCandidatesUi(
     private val flexboxLayoutManager = FlexboxLayoutManager(ctx).apply {
         flexWrap = FlexWrap.WRAP
     }
-    override val root = recyclerView {
+
+    /**
+     * The candidate strip is height-capped instead of free-growing: a page that wraps would
+     * otherwise enlarge the floating surface on every frame. The pager already guarantees a page
+     * fits the row width, so the cap is a hard ceiling and never the normal height.
+     */
+    private val boundedCandidatesView = object : RecyclerView(ctx) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            val cap = maxContentHeightPx
+            if (cap <= 0 || isVertical || measuredHeight <= cap) return
+            setMeasuredDimension(measuredWidth, cap)
+        }
+    }
+
+    override val root = boundedCandidatesView.apply {
         isFocusable = false
         isFocusableInTouchMode = false
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -198,7 +218,8 @@ class PagedCandidatesUi(
 
     fun update(
         data: FcitxEvent.PagedCandidateEvent.Data,
-        orientation: FloatingCandidatesOrientation
+        orientation: FloatingCandidatesOrientation,
+        hideComment: Boolean = false
     ) {
         val oldRows = renderRows
         val oldVertical = isVertical
@@ -210,14 +231,12 @@ class PagedCandidatesUi(
         this.data = data
         if (!data.hasPrev) currentPageNumber = 1
         this.isVertical = nextVertical
+        this.hideCandidateComment = hideComment
         T9ResponsivenessTrace.measure("CandidatesView.updateUi.renderCandidates.pagedLayoutManager") {
             updateLayoutManager()
         }
         val newRows = T9ResponsivenessTrace.measure("CandidatesView.updateUi.renderCandidates.pagedRows") {
-            rowsFor(
-                data = data,
-                highlightActive = highlightActive
-            )
+            rowsFor()
         }
         renderRows = newRows
         when {
@@ -240,7 +259,7 @@ class PagedCandidatesUi(
         if (data.candidates.isEmpty() || delta == 0) return
         currentPageNumber = (currentPageNumber + delta).coerceAtLeast(1)
         val oldRows = renderRows
-        val newRows = rowsFor(data, highlightActive)
+        val newRows = rowsFor()
         renderRows = newRows
         if (oldRows != newRows) {
             val diff = DiffUtil.calculateDiff(rowDiff(oldRows, newRows))
@@ -253,10 +272,7 @@ class PagedCandidatesUi(
         val oldRows = renderRows
         highlightActive = active
         val newRows = T9ResponsivenessTrace.measure("CandidatesView.updateUi.renderCandidates.pagedHighlightRows") {
-            rowsFor(
-                data = data,
-                highlightActive = highlightActive
-            )
+            rowsFor()
         }
         renderRows = newRows
         if (oldRows != newRows) {
@@ -288,16 +304,14 @@ class PagedCandidatesUi(
     private fun candidateRowAt(position: Int): Row.Candidate? =
         renderRows.getOrNull(position) as? Row.Candidate
 
-    private fun rowsFor(
-        data: FcitxEvent.PagedCandidateEvent.Data,
-        highlightActive: Boolean
-    ): List<Row> {
+    private fun rowsFor(): List<Row> {
         val rows = data.candidates.mapIndexed { position, candidate ->
             Row.Candidate(
                 position = position,
                 candidate = candidate,
                 active = highlightActive && position == data.cursorIndex,
-                inactiveRow = !highlightActive
+                inactiveRow = !highlightActive,
+                hideComment = hideCandidateComment
             )
         }.toMutableList<Row>()
         if (data.candidates.isNotEmpty()) {

@@ -27,10 +27,12 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxEvent.CandidateListEvent
+import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.VoiceInputEditorPolicy
+import org.fcitx.fcitx5.android.input.InputMethodChromeLabel
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.State.ClickToAttachWindow
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.State.ClickToDetachWindow
 import org.fcitx.fcitx5.android.input.bar.ExpandButtonStateMachine.State.Hidden
@@ -99,6 +101,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private var isPasswordKeyboardLayout: Boolean = false
     private var isKeyboardWindowAttached: Boolean = true
     private var isVoiceInputAllowedForEditor: Boolean = true
+    private var currentInputMethod: InputMethodEntry? = null
+    private var t9ModeLabel: String? = null
 
     private enum class NumberRowState { Auto, ForceShow, ForceHide }
 
@@ -383,6 +387,24 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             ToolbarButtonOrder.decode(prefs.keyboard.toolbarButtonOrder.getValue())
         )
         updateToolbarButtons()
+        updateInputMethodLabel()
+    }
+
+    override fun onImeUpdate(ime: InputMethodEntry) {
+        currentInputMethod = ime
+        updateInputMethodLabel()
+    }
+
+    override fun onT9ModeUpdate(modeLabel: String) {
+        t9ModeLabel = modeLabel
+        updateInputMethodLabel()
+    }
+
+    private fun updateInputMethodLabel() {
+        val ime = currentInputMethod ?: return
+        idleUi.setInputMethodLabel(
+            InputMethodChromeLabel.format(ime, t9ModeLabel ?: service.getCurrentT9ModeLabel())
+        )
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean) {

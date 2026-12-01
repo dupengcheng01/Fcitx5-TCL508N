@@ -481,6 +481,22 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private val navbarMgr = NavigationBarManager()
+    private val imeSystemBars = ImeSystemBarController()
+
+    /**
+     * The compact T9 chrome (toolbar only) is the only IME surface that reclaims the system
+     * navigation area. A full on-screen keyboard or picker keeps the bar so its navigation
+     * buttons stay reachable.
+     */
+    private fun updateImeSystemBars() {
+        val imeWindow = window.window ?: return
+        if (isInputViewShown && inputView?.isT9ChromeCompact == true) {
+            imeSystemBars.hideNavigationBar(imeWindow)
+        } else {
+            imeSystemBars.restoreNavigationBar()
+        }
+    }
+
     private val inputDeviceMgr = InputDeviceManager { isVirtualKeyboard ->
         postFcitxJob {
             setCandidatePagingMode(if (isVirtualKeyboard) 0 else 1)
@@ -782,7 +798,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         val newInputView = StartupPerformanceTrace.measure(
             StartupPerformanceTrace.Stage.INPUT_VIEW_CREATE
         ) {
-            InputView(this, fcitx, theme)
+            InputView(this, fcitx, theme).also {
+                it.onT9ChromeCollapsedChanged = { updateImeSystemBars() }
+            }
         }
         StartupPerformanceTrace.measure(StartupPerformanceTrace.Stage.INPUT_VIEW_ATTACH) {
             setInputView(newInputView)
@@ -1897,6 +1915,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        updateImeSystemBars()
         highlightColor =
             styledColorOrDefault(android.R.attr.colorAccent, DefaultHighlightColor).alpha(0.4f)
         InputFeedbacks.syncSystemPrefs()
@@ -1906,6 +1925,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             )
             decorView.post(InputFeedbacks::preloadAppSoundsIfEnabled)
         }
+    }
+
+    override fun onWindowHidden() {
+        // The IME window is going away, so the navigation area must return to the app.
+        imeSystemBars.restoreNavigationBar()
+        super.onWindowHidden()
     }
 
     override fun onCreateInputView(): View? {

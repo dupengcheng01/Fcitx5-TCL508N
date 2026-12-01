@@ -51,7 +51,8 @@ class T9CandidateSurfaceAndroidAdapter(
         orientation: FloatingCandidatesOrientation,
         showShortcutLabels: Boolean,
         shortcutStyle: T9ShortcutCandidateStyle,
-        candidateStatus: T9CandidateStatus?
+        candidateStatus: T9CandidateStatus?,
+        hideComment: Boolean
     ) {
         T9ResponsivenessTrace.measure("CandidatesView.updateUi.renderCandidates.visibility") {
             if (candidateStatus != null) {
@@ -99,7 +100,7 @@ class T9CandidateSurfaceAndroidAdapter(
         }
         onShortcutCandidateMeasured(activeGenerationId, null)
         T9ResponsivenessTrace.measure("CandidatesView.updateUi.renderCandidates.pagedUpdate") {
-            candidatesUi.update(candidates, orientation)
+            candidatesUi.update(candidates, orientation, hideComment)
         }
     }
 
