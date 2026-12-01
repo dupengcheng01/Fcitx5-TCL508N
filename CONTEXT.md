@@ -390,7 +390,9 @@ mode (`InputMethodChromeLabel`), which used to be shown on the T9 space bar;
 `T9Keyboard` still produces the same text for the hidden row. The candidate bar is
 a full-width strip pinned directly above that toolbar rather than a cursor
 bubble: it keeps one geometry for the whole page, spreads the visible candidates
-evenly across the width, and never follows the editor cursor.
+evenly across the width, and never follows the editor cursor. While it is shown
+its height is part of the IME `contentTopInsets`, so the editor is resized above
+the bar instead of being covered by it; hiding the bar returns that space.
 
 While the compact chrome is visible the IME asks its own window to hide the
 system navigation area (`ImeSystemBarController`, transient bars by swipe) and

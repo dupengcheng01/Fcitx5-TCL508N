@@ -1284,8 +1284,34 @@ class CandidatesView(
         FloatingCandidateWindowController.PositionConfig(
             horizontalMarginPx = horizontalMarginPx,
             shadowOutsetPx = candidateShadowOutsetPx,
-            inputPanelGapPx = dp(2)
+            inputPanelGapPx = candidateBarGapPx
         )
+
+    /** Gap between the candidate bar and the toolbar it sits on. */
+    private val candidateBarGapPx: Int get() = dp(2)
+
+    /** Last reserve reported to the IME insets, so unchanged layouts do not request a refresh. */
+    private var reportedReserveHeightPx = 0
+
+    /**
+     * Height this bar occupies above the input panel, or 0 while it is not showing. The service
+     * reports it as inset so the editor is never drawn underneath the bar.
+     */
+    fun candidateReserveHeightPx(): Int =
+        if (visibility == VISIBLE) height + candidateBarGapPx else 0
+
+    private fun reportCandidateReserveHeight() {
+        val reserve = candidateReserveHeightPx()
+        if (reserve == reportedReserveHeightPx) return
+        reportedReserveHeightPx = reserve
+        // Insets are consumed by the framework; post so this never re-enters the current layout.
+        post { service.requestImeInsetsRefresh() }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        reportCandidateReserveHeight()
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // The candidate bar is a full-width strip pinned above the toolbar: its width is the
@@ -1302,6 +1328,7 @@ class CandidatesView(
 
     private fun setCandidateWindowVisibilityImmediately(visibility: Int) {
         super.setVisibility(visibility)
+        reportCandidateReserveHeight()
     }
 
     fun updateCursorAnchor(@Size(4) anchor: FloatArray, @Size(2) parent: FloatArray) {
@@ -1389,6 +1416,7 @@ class CandidatesView(
             t9CandidateSurfaceAdapter.cancelPendingPinyinReveal()
         }
         super.setVisibility(visibility)
+        reportCandidateReserveHeight()
     }
 
     override fun onDetachedFromWindow() {

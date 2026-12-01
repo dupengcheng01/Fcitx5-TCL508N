@@ -1991,10 +1991,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // make the area of keyboardView touchable so it can receive tap events.
         run {
             inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
-            candidatesView?.updateInputPanelTop(inputViewLocation[1])
+            val panelTop = inputViewLocation[1]
+            candidatesView?.updateInputPanelTop(panelTop)
+            // The candidate bar is drawn above the panel. Reporting its height as inset keeps the
+            // editor above it instead of letting the bar cover the input line at the app's edge.
+            val contentTop = (panelTop - (candidatesView?.candidateReserveHeightPx() ?: 0))
+                .coerceAtLeast(0)
             outInsets.apply {
-                contentTopInsets = inputViewLocation[1]
-                visibleTopInsets = inputViewLocation[1]
+                contentTopInsets = contentTop
+                visibleTopInsets = contentTop
                 touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
             }
         }
